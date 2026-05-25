@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>VuraPet Pet Sitter Vault™ | Professional Pet Care Emergency System</title>
+<title>VuraPet Pet Sitter Vault™ | Professional Emergency System</title>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
-/* ==================== FULL STYLES (same as previous working version) ==================== */
 :root {
   --orange: #E8580A;
   --orange-light: #FF7A2F;
@@ -66,6 +67,31 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--c
 #session-email { font-size: 12px; color: rgba(255,255,255,0.7); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .logout-btn { background: transparent; border: 1px solid #444; color: rgba(255,255,255,0.5); font-size: 11px; padding: 4px 10px; border-radius: 16px; cursor: pointer; font-family: 'DM Sans', sans-serif; }
 .logout-btn:hover { border-color: var(--orange); color: var(--orange-light); }
+.sitter-banner { display: none; background: linear-gradient(135deg, var(--green), var(--green-light)); color: #fff; padding: 10px 1.5rem; font-size: 13px; text-align: center; }
+.sitter-banner.show { display: block; }
+.sitter-banner strong { font-weight: 700; }
+body.sitter-mode .add-pet-btn, body.sitter-mode .ai-builder-btn, body.sitter-mode .remove-pet, body.sitter-mode .remove-neighbour { display: none !important; }
+body.sitter-mode .main input:not(.sitter-allowed), body.sitter-mode .main textarea:not(.sitter-allowed), body.sitter-mode .main select:not(.sitter-allowed) { pointer-events: none; background: #f0ede6 !important; color: var(--charcoal); }
+body.sitter-mode .trip-cb, body.sitter-mode .schedule-table .cb, body.sitter-mode .snapshot-check, body.sitter-mode #sec-emergency .cb, body.sitter-mode .mood-btn { pointer-events: auto !important; cursor: pointer; }
+.auth-overlay { position: fixed; inset: 0; background: rgba(26,26,26,0.92); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
+.auth-overlay.hidden { display: none; }
+.auth-card { background: var(--white); border-radius: 20px; padding: 2rem; max-width: 400px; width: 100%; box-shadow: 0 24px 64px rgba(0,0,0,0.35); border: 2px solid var(--orange); }
+.auth-card h2 { font-family: 'Playfair Display', serif; font-size: 26px; margin-bottom: 6px; color: var(--charcoal); }
+.auth-card h2 span { color: var(--orange); }
+.auth-card p { font-size: 13px; color: var(--muted); margin-bottom: 1.25rem; line-height: 1.6; }
+.auth-field { margin-bottom: 1rem; }
+.auth-field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.auth-field input { width: 100%; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: 14px; }
+.auth-field input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px var(--orange-glow); }
+.auth-btn { width: 100%; padding: 13px; background: linear-gradient(135deg, var(--orange), var(--orange-light)); color: #fff; border: none; border-radius: 12px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 0.5rem; }
+.auth-btn:hover { opacity: 0.95; }
+.auth-btn.secondary { background: transparent; color: var(--muted); border: 1.5px solid var(--border); margin-top: 0.75rem; }
+.auth-error { color: var(--danger); font-size: 12px; margin-top: 0.75rem; min-height: 18px; }
+.auth-toggle { text-align: center; margin-top: 1rem; font-size: 13px; color: var(--muted); }
+.auth-toggle a { color: var(--orange); font-weight: 600; cursor: pointer; text-decoration: none; }
+.sitter-link-box { background: var(--cream); border: 1.5px solid var(--orange); border-radius: 12px; padding: 12px; margin: 1rem 0; font-size: 12px; word-break: break-all; color: var(--charcoal); display: none; }
+.sitter-link-box.show { display: block; }
+.share-opt.featured { border-color: var(--orange); background: var(--orange-pale); }
 .share-btn { background: linear-gradient(135deg, var(--orange), var(--orange-light)); color: #fff; border: none; padding: 9px 18px; border-radius: 24px; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 16px rgba(232,88,10,0.4); }
 .share-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(232,88,10,0.5); }
 
@@ -96,6 +122,8 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--c
 
 /* MAIN */
 .main { flex: 1; padding: 2rem; max-width: 800px; }
+
+/* SECTIONS */
 .section { display: none; }
 .section.active { display: block; animation: fadeIn 0.25s ease; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
@@ -130,6 +158,7 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--c
 
 /* FORMS */
 .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+.field-grid.cols-1 { grid-template-columns: 1fr; }
 .field { display: flex; flex-direction: column; gap: 5px; }
 .field.span-2 { grid-column: 1/-1; }
 .field label { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0.3px; }
@@ -233,6 +262,13 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--c
 .video-input:focus { outline: none; border-color: var(--orange); background: var(--white); box-shadow: 0 0 0 3px var(--orange-glow); }
 .video-status { margin-top: 8px; font-size: 11px; font-weight: 600; color: var(--sage); display: none; }
 .video-status.show { display: flex; align-items: center; gap: 5px; }
+.video-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.video-upload-btn { background: var(--orange); color: #fff; border: none; border-radius: 10px; padding: 9px 14px; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; }
+.video-upload-btn:hover { background: var(--orange-light); }
+.video-upload-btn:disabled { opacity: 0.6; cursor: wait; }
+.video-preview-wrap { margin-top: 10px; border-radius: 12px; overflow: hidden; background: #000; max-width: 100%; }
+.video-preview-wrap video { width: 100%; max-height: 220px; display: block; }
+.video-file-name { font-size: 11px; color: var(--muted); margin-top: 6px; }
 .add-video-btn { background: transparent; border: 1.5px dashed var(--border); border-radius: 40px; padding: 8px 16px; font-size: 12px; cursor: pointer; color: var(--muted); margin-top: 8px; }
 .add-video-btn:hover { border-color: var(--orange); color: var(--orange); }
 
@@ -300,6 +336,8 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--c
 .quirk-field input::placeholder { color: rgba(0,0,0,0.3); }
 .never-item { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .x-svg { width: 16px; height: 16px; flex-shrink: 0; }
+.quirk-inline-input { border: none; background: transparent; font-size: 13px; color: var(--charcoal); width: 100%; font-family: 'DM Sans', sans-serif; }
+.quirk-inline-input:focus { outline: none; }
 
 /* HOME HANDOVER */
 .handover-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
@@ -466,10 +504,23 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--c
 </head>
 <body>
 
-<header class="app-header">
-  <div class="logo-img" style="display: flex; align-items: center; gap: 8px;">
-    <span style="font-family: 'Playfair Display', serif; font-size: 24px; font-weight: 800; color: white;">Vura<span style="color: #E8580A;">Pet</span></span>
+<div class="auth-overlay" id="auth-overlay">
+  <div class="auth-card">
+    <h2>Pet Sitter <span>Vault</span></h2>
+    <p id="auth-subtitle">Sign in with your email and password to keep your pet's information private and secure.</p>
+    <div class="auth-field"><label>Email (your username)</label><input type="email" id="auth-email" placeholder="you@email.com" autocomplete="username"></div>
+    <div class="auth-field"><label>Password</label><input type="password" id="auth-password" placeholder="At least 6 characters" autocomplete="current-password" onkeydown="if(event.key==='Enter')handleAuthSubmit()"></div>
+    <button class="auth-btn" id="auth-submit" onclick="handleAuthSubmit()">Sign in</button>
+    <button class="auth-btn secondary" id="auth-guest" style="display:none;" onclick="hideAuthAndUseLocal()">Continue without account (local only)</button>
+    <div class="auth-error" id="auth-error"></div>
+    <div class="auth-toggle"><span id="auth-toggle-text">Don't have an account?</span> <a onclick="toggleAuthMode()">Create one</a></div>
   </div>
+</div>
+
+<div class="sitter-banner" id="sitter-banner"><strong>Pet sitter view</strong> — You can view all care info and check off tasks. You cannot edit the owner's saved details.</div>
+
+<header class="app-header">
+  <img class="logo-img" id="site-logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 50'%3E%3Ctext x='0' y='35' font-family='Playfair Display' font-size='28' font-weight='800' fill='%23E8580A'%3EVura%3C/text%3E%3Ctext x='85' y='35' font-family='Playfair Display' font-size='28' font-weight='800' fill='%23FFFFFF'%3EPet%3C/text%3E%3C/svg%3E" alt="VuraPet">
   <div class="header-right">
     <div class="progress-wrap">
       <div class="progress-text">Vault complete <span class="progress-pct" id="hdr-pct">0%</span></div>
@@ -477,9 +528,9 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--c
     </div>
     <div class="session-bar">
       <span id="session-email"></span>
-      <button class="logout-btn" onclick="logout()">Logout</button>
+      <button type="button" class="logout-btn" id="logout-btn" onclick="handleLogout(event)" style="display:none;">Sign out</button>
     </div>
-    <button class="share-btn" onclick="openShare()">🔗 Share Vault</button>
+    <button class="share-btn" id="share-header-btn" onclick="openShare()">🔗 Share Vault</button>
   </div>
 </header>
 
@@ -506,6 +557,7 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--c
   </nav>
 
   <main class="main" id="main-content">
+
     <!-- TRUST BADGES -->
     <div class="trust-bar">
       <div class="trust-badge">🔒 <strong>Bank-level encryption</strong> — Your data is safe</div>
@@ -520,7 +572,7 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--c
     <!-- PET SELECTOR -->
     <div class="pet-selector" id="petSelector"></div>
 
-    <!-- SECTION 1: PROFILE -->
+    <!-- ==================== SECTION 1: PET PROFILE ==================== -->
     <div class="section active" id="sec-profile">
       <h1 class="page-title">Pet <span>Profile</span></h1>
       <p class="page-sub">Start here — your sitter gets everything at a glance. Use the AI builder to fill this in faster.</p>
@@ -570,44 +622,494 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--c
           <div class="field"><label>Vet clinic name</label><input type="text" id="p-vet-name" placeholder="e.g. Animal Wellness Clinic" oninput="updateQR()"></div>
           <div class="field"><label>Vet phone *</label><input type="text" id="p-vet-phone" placeholder="Emergency number" oninput="syncVet();updateQR()"></div>
           <div class="field"><label>Vet address</label><input type="text" id="p-vet-addr" placeholder="Street, City" oninput="buildTenMin()"></div>
-          <div class="field"><label>Owner mobile *</label><input type="text" id="p-owner-phone" placeholder="Your number" oninput="syncOwner();updateQR()"></div>
+          <div class="field"><label>Owner mobile *</label><input type="text" id="p-owner-phone" placeholder="Your number" oninput="syncOwner();updateQR();buildTenMin()"></div>
           <div class="field"><label>Backup contact</label><input type="text" id="p-backup" placeholder="Name + number"></div>
           <div class="field"><label>Owner's travel dates</label><input type="text" id="p-dates" placeholder="e.g. 10–17 April 2026"></div>
         </div>
       </div>
       
-      <button class="next-btn" onclick="goTo('emergency',document.querySelector('[data-sec=\"emergency\"]'))">Next — Emergency Guide →</button>
+      <button class="next-btn" onclick="goTo('emergency',q('emergency'))">Next — Emergency Guide →</button>
     </div>
 
-    <!-- SHORTENED - REST OF SECTIONS (emergency, tenmin, videos, schedule, snapshot, quirks, handover, qrvault, personality, activation, trip, healthscore, pdfvault, auth) -->
-    <!-- Due to length, I'll continue in next message with the remaining sections and JavaScript -->
+    <!-- ==================== SECTION 2: EMERGENCY GUIDE ==================== -->
+    <div class="section" id="sec-emergency">
+      <h1 class="page-title">Emergency <span>Decision Guide</span></h1>
+      <p class="page-sub">Your sitter follows this step-by-step — no panic, no guessing.</p>
+      
+      <div class="card">
+        <div class="e-node e-node-start"><div class="e-title">Is your pet acting differently today?</div><div class="e-sub">Follow this guide from top to bottom</div></div>
+        <div class="e-arrow">↓</div>
+        <div class="branch-row"><div class="branch branch-yes">YES — something seems off</div><div class="branch branch-no">NO — continue normal routine ✓</div></div>
+        <div class="e-arrow">↓</div>
+        <div class="e-node e-node-check">
+          <div class="e-title">Step 1 — check these 4 vital signs</div>
+          <div class="check-row"><div class="cb" onclick="this.classList.toggle('on')"></div>Eating normally?</div>
+          <div class="check-row"><div class="cb" onclick="this.classList.toggle('on')"></div>Drinking water?</div>
+          <div class="check-row"><div class="cb" onclick="this.classList.toggle('on')"></div>Using bathroom normally?</div>
+          <div class="check-row"><div class="cb" onclick="this.classList.toggle('on')"></div>Normal energy & mood?</div>
+        </div>
+        <div class="e-arrow">↓</div>
+        <div class="e-node e-node-yellow">
+          <div class="e-title">Yellow zone — 1 or 2 signs are off</div>
+          <div style="font-size:13px;color:#7A5500;line-height:1.9;">1. Text the owner first &nbsp;·&nbsp; 2. Wait 2–4 hours<br>3. Try a comfort item (see Quirks tab) &nbsp;·&nbsp; 4. Monitor closely<br><strong style="color:#B03020;">No improvement after 4 hours → move to Red Zone</strong></div>
+        </div>
+        <div class="e-arrow">↓</div>
+        <div class="e-node e-node-red">
+          <div class="e-title">🚨 Red zone — call vet immediately if any of these:</div>
+          <div style="font-size:13px;color:var(--danger);line-height:2;">Cannot stand or walk &nbsp;·&nbsp; Vomiting 3+ times &nbsp;·&nbsp; Pale or blue gums<br>Difficulty breathing &nbsp;·&nbsp; Seizure or collapse &nbsp;·&nbsp; Suspected poisoning</div>
+          <div class="phone-field"><label>VET PHONE — CALL FIRST</label><input type="text" id="e-vet" placeholder="Synced from profile..."></div>
+          <div class="phone-field" style="margin-top:8px;"><label>OWNER PHONE — CALL IMMEDIATELY AFTER</label><input type="text" id="e-owner" placeholder="Synced from profile..." oninput="syncOwnerFromEmergency()"></div>
+        </div>
+        <div class="e-arrow">↓</div>
+        <div class="e-node e-node-ok"><div class="e-title">✅ All good — continue normal routine</div><div style="font-size:13px;color:#2D5030;">Refer to the Daily Schedule tab for feeding, walks, and medication times.</div></div>
+        
+        <div style="margin-top:1.25rem;">
+          <div style="font-size:13px;font-weight:600;color:var(--charcoal);margin-bottom:8px;">Condition-specific protocols</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Tap any condition that applies to your pet:</div>
+          <div>
+            <span class="condition-tag inactive" data-cond="epilepsy" onclick="toggleCondition(this)">⚡ Epilepsy</span>
+            <span class="condition-tag inactive" data-cond="diabetes" onclick="toggleCondition(this)">💉 Diabetes</span>
+            <span class="condition-tag inactive" data-cond="anxiety" onclick="toggleCondition(this)">😰 Anxiety</span>
+            <span class="condition-tag inactive" data-cond="heart" onclick="toggleCondition(this)">❤️ Heart condition</span>
+            <span class="condition-tag inactive" data-cond="arthritis" onclick="toggleCondition(this)">🦴 Arthritis</span>
+          </div>
+          <div id="condition-epilepsy" class="condition-protocol"><strong>⚡ Epilepsy — Seizure Protocol</strong>1. Stay calm — do NOT restrain.<br>2. Time the seizure. Over 5 minutes → emergency vet immediately.<br>3. Clear area of furniture to prevent injury.<br>4. Do NOT put hand near the mouth.<br>5. After seizure: quiet, dark room — disoriented for 10–30 minutes.<br>6. Call owner and vet after every seizure, even if recovered.</div>
+          <div id="condition-diabetes" class="condition-protocol"><strong>💉 Diabetes — Hypoglycaemia Protocol</strong>Signs: weakness, trembling, confusion, loss of coordination.<br>1. Do NOT give insulin if showing these signs.<br>2. Rub honey or corn syrup on gums immediately.<br>3. Call vet and owner right away.<br>4. Never skip or delay meals.</div>
+          <div id="condition-anxiety" class="condition-protocol"><strong>😰 Anxiety — De-escalation Protocol</strong>1. Speak in a low, calm voice.<br>2. Retrieve comfort item (see Quirks tab).<br>3. Reduce stimulation — close curtains, lower TV volume.<br>4. Do not force interaction — let them approach you.<br>5. Severe anxiety lasting over 2 hours → call the owner.</div>
+          <div id="condition-heart" class="condition-protocol"><strong>❤️ Heart Condition — Restricted Activity Protocol</strong>1. No running, jumping, or intense play — gentle walks only.<br>2. Signs of concern: coughing at rest, rapid breathing, blue/grey gums.<br>3. Any of those signs → emergency vet immediately.<br>4. Never skip cardiac medication.</div>
+          <div id="condition-arthritis" class="condition-protocol"><strong>🦴 Arthritis — Mobility Protocol</strong>1. Assist with stairs — never force jumping.<br>2. Sleeping area padded and at ground level.<br>3. Shorter, more frequent walks — stop if limping worsens.<br>4. Do not skip anti-inflammatory medication.</div>
+        </div>
+        
+        <div style="margin-top:1.25rem;">
+          <div class="field"><label>Custom emergency notes for your specific pet</label><textarea id="e-notes" placeholder="e.g. If Baxter won't eat for more than 12 hours, he usually responds to boiled chicken..." style="min-height:90px;"></textarea></div>
+        </div>
+      </div>
+      <button class="next-btn" onclick="goTo('tenmin',q('tenmin'))">Next — First 10 Minutes Card →</button>
+    </div>
+
+    <!-- ==================== SECTION 3: FIRST 10 MINUTES ==================== -->
+    <div class="section" id="sec-tenmin">
+      <div class="new-badge">⭐ NEW FEATURE</div>
+      <h1 class="page-title">The First <span>10 Minutes</span> Card</h1>
+      <p class="page-sub">The first 10 minutes of any pet emergency are the most critical. This card — auto-built from your vault — tells your sitter exactly what to do, minute by minute, for YOUR specific pet. Print it and stick it on the fridge.</p>
+      
+      <div class="ten-min-card">
+        <div class="ten-min-header">
+          <div class="ten-min-icon">⏱️</div>
+          <div>
+            <div class="ten-min-title" id="tm-title">Your Pet's Emergency Action Card</div>
+            <div class="ten-min-sub" id="tm-sub">Fill in the Pet Profile to personalise this card</div>
+          </div>
+        </div>
+        <div class="ten-min-preview" id="tm-steps"></div>
+        <button class="ten-min-print" onclick="printTenMin()">🖨️ Print this card — stick on fridge</button>
+      </div>
+      
+      <div class="card">
+        <div class="card-head"><div class="card-icon">✏️</div><div><div class="card-title">Add a personal note to this card</div><div class="card-subtitle">Anything specific your sitter should know in a crisis</div></div></div>
+        <div class="field"><textarea id="tm-note" placeholder="e.g. Baxter hates being picked up when scared — let him come to you. His blue blanket is in the bottom drawer next to the TV stand." oninput="buildTenMin()"></textarea></div>
+      </div>
+      <button class="next-btn" onclick="goTo('videos',q('videos'))">Next — Video Hub →</button>
+    </div>
+
+    <!-- ==================== SECTION 4: VIDEO HUB ==================== -->
+    <div class="section" id="sec-videos">
+      <h1 class="page-title">Video <span>Instruction Hub</span></h1>
+      <p class="page-sub">Show, don't just tell. Link your own short videos so your sitter can watch exactly how you do things.</p>
+      
+      <div class="tip-banner"><strong>How it works:</strong> Upload a short clip from your phone (while signed in), or paste a YouTube / Google Drive link. Your sitter can watch instantly from their link.</div>
+      
+      <div id="video-list"></div>
+      <button class="add-video-btn" onclick="addVideoSlot()">+ Add another video</button>
+      
+      <button class="next-btn" onclick="goTo('schedule',q('schedule'))">Next — Daily Schedule →</button>
+    </div>
+
+    <!-- ==================== SECTION 5: DAILY SCHEDULE ==================== -->
+    <div class="section" id="sec-schedule">
+      <h1 class="page-title">Daily Care <span>Schedule</span></h1>
+      <p class="page-sub">Your sitter's daily checklist — tick each task as it's done.</p>
+      
+      <div class="card">
+        <div class="schedule-wrap"><table class="schedule-table"><thead><tr><th>Time of day</th><th>Task</th><th>Amount / notes</th><th style="text-align:center;">Done ✓</th></tr></thead><tbody id="schedule-body"></tbody></table></div>
+        <div style="margin-top:1.25rem;"><div class="field"><label>Additional daily notes</label><textarea id="s-notes" placeholder="e.g. Baxter gets anxious around 5pm — best time for the evening walk. He settles quickly with his red ball and the TV on low."></textarea></div></div>
+      </div>
+      <button class="next-btn" onclick="goTo('snapshot',q('snapshot'))">Next — Daily Health Snapshot →</button>
+    </div>
+
+    <!-- ==================== SECTION 6: DAILY HEALTH SNAPSHOT ==================== -->
+    <div class="section" id="sec-snapshot">
+      <div class="new-badge">⭐ NEW FEATURE</div>
+      <h1 class="page-title">Daily Health <span>Snapshot</span></h1>
+      <p class="page-sub">Your sitter fills this in once a day and sends you a photo on WhatsApp. You get daily peace of mind — even from another country. Print one sheet per day of your trip.</p>
+      
+      <div class="card">
+        <div class="card-head"><div class="card-icon">💡</div><div><div class="card-title">How to use this</div><div class="card-subtitle">Simple daily check-in for your sitter</div></div></div>
+        <p style="font-size:13px;color:var(--muted);line-height:1.7;">Print one snapshot sheet per day of your trip. Leave them on the counter. Your sitter fills it in with a pen each day, takes a photo on their phone, and sends it to you on WhatsApp. No app, no login — just daily proof your pet is happy and well.</p>
+      </div>
+      
+      <div id="snapshot-days"></div>
+      <div style="display:flex;gap:10px;margin-bottom:1.25rem;flex-wrap:wrap;">
+        <button onclick="addSnapshotDay()" style="display:inline-flex;align-items:center;gap:6px;padding:10px 18px;background:var(--orange-pale);border:1.5px solid var(--orange);border-radius:10px;color:var(--orange);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;">+ Add another day</button>
+        <button onclick="printSnapshot()" class="snapshot-print-btn">🖨️ Print all snapshot sheets</button>
+      </div>
+      <button class="next-btn" onclick="goTo('quirks',q('quirks'))">Next — Quirks Library →</button>
+    </div>
+
+    <!-- ==================== SECTION 7: QUIRKS LIBRARY ==================== -->
+    <div class="section" id="sec-quirks">
+      <h1 class="page-title">Quirks <span>Library</span></h1>
+      <p class="page-sub">The things only you know — this section prevents the most common sitter disasters.</p>
+      
+      <div class="card">
+        <div class="quirk-card q-fear">
+          <div class="quirk-title">😨 Fear triggers</div>
+          <div class="quirk-field"><input type="text" id="q-fear1" placeholder="My pet is scared of..."></div>
+          <div class="quirk-field"><input type="text" id="q-fear2" placeholder="When this happens, they..."></div>
+          <div class="quirk-field"><input type="text" id="q-fear3" placeholder="The best thing to do is..."></div>
+        </div>
+        
+        <div class="quirk-card q-comfort">
+          <div class="quirk-title">💚 Comfort items & routines</div>
+          <div class="quirk-field"><input type="text" id="q-comfort1" placeholder="Favourite toy — name & location"></div>
+          <div class="quirk-field"><input type="text" id="q-comfort2" placeholder="Special blanket — where it's kept"></div>
+          <div class="quirk-field"><input type="text" id="q-comfort3" placeholder="Leave TV / calming music on when alone"></div>
+          <div class="quirk-field"><input type="text" id="q-comfort4" placeholder="Other comfort item or routine..."></div>
+        </div>
+        
+        <div class="quirk-card q-location">
+          <div class="quirk-title">📍 Important locations in the home</div>
+          <div class="quirk-field"><input type="text" id="q-loc1" placeholder="Food stored in..."></div>
+          <div class="quirk-field"><input type="text" id="q-loc2" placeholder="Leash / harness kept at..."></div>
+          <div class="quirk-field"><input type="text" id="q-loc3" placeholder="Medications kept in..."></div>
+          <div class="quirk-field"><input type="text" id="q-loc4" placeholder="Emergency kit location..."></div>
+          <div class="quirk-field"><input type="text" id="q-loc5" placeholder="Pet's favourite hiding spot..."></div>
+        </div>
+        
+        <div class="quirk-card q-never">
+          <div class="quirk-title">⚠️ Things to NEVER do</div>
+          <div class="never-item"><svg class="x-svg" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7.5" fill="#E07A5F"/><line x1="5" y1="5" x2="11" y2="11" stroke="white" stroke-width="2" stroke-linecap="round"/><line x1="11" y1="5" x2="5" y2="11" stroke="white" stroke-width="2" stroke-linecap="round"/></svg><input type="text" style="border:none;background:transparent;font-size:13px;color:var(--charcoal);width:100%;font-family:'DM Sans',sans-serif;" id="q-never1" placeholder="Never feed them..."></div>
+          <div class="never-item"><svg class="x-svg" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7.5" fill="#E07A5F"/><line x1="5" y1="5" x2="11" y2="11" stroke="white" stroke-width="2" stroke-linecap="round"/><line x1="11" y1="5" x2="5" y2="11" stroke="white" stroke-width="2" stroke-linecap="round"/></svg><input type="text" style="border:none;background:transparent;font-size:13px;color:var(--charcoal);width:100%;font-family:'DM Sans',sans-serif;" id="q-never2" placeholder="Never let them near..."></div>
+          <div class="never-item"><svg class="x-svg" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7.5" fill="#E07A5F"/><line x1="5" y1="5" x2="11" y2="11" stroke="white" stroke-width="2" stroke-linecap="round"/><line x1="11" y1="5" x2="5" y2="11" stroke="white" stroke-width="2" stroke-linecap="round"/></svg><input type="text" style="border:none;background:transparent;font-size:13px;color:var(--charcoal);width:100%;font-family:'DM Sans',sans-serif;" id="q-never3" placeholder="Never open the..."></div>
+          <div class="never-item"><svg class="x-svg" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7.5" fill="#E07A5F"/><line x1="5" y1="5" x2="11" y2="11" stroke="white" stroke-width="2" stroke-linecap="round"/><line x1="11" y1="5" x2="5" y2="11" stroke="white" stroke-width="2" stroke-linecap="round"/></svg><input type="text" style="border:none;background:transparent;font-size:13px;color:var(--charcoal);width:100%;font-family:'DM Sans',sans-serif;" id="q-never4" placeholder="Other important rule..."></div>
+        </div>
+      </div>
+      <button class="next-btn" onclick="goTo('handover',q('handover'))">Next — Home Handover →</button>
+    </div>
+
+    <!-- ==================== SECTION 8: HOME HANDOVER ==================== -->
+    <div class="section" id="sec-handover">
+      <div class="new-badge">⭐ NEW FEATURE</div>
+      <h1 class="page-title">Home <span>Handover</span> Checklist</h1>
+      <p class="page-sub">Your sitter isn't just looking after your pet — they're managing your home. Give them everything they need to do it confidently and safely.</p>
+      
+      <div class="card">
+        <div class="card-head"><div class="card-icon">🏠</div><div><div class="card-title">Keys & access</div><div class="card-subtitle">How to get in and out</div></div></div>
+        <div class="handover-grid">
+          <div class="handover-item"><div class="handover-item-icon">🔑</div><div class="handover-item-label">Front door key</div><input class="handover-input" id="h-front" type="text" placeholder="Spare key location..."></div>
+          <div class="handover-item"><div class="handover-item-icon">🚪</div><div class="handover-item-label">Back / side door</div><input class="handover-input" id="h-back" type="text" placeholder="Which key / how it opens"></div>
+          <div class="handover-item"><div class="handover-item-icon">🚗</div><div class="handover-item-label">Garage / gate</div><input class="handover-input" id="h-garage" type="text" placeholder="Remote / code"></div>
+          <div class="handover-item"><div class="handover-item-icon">📦</div><div class="handover-item-label">Parcel / delivery</div><input class="handover-input" id="h-parcel" type="text" placeholder="Where to leave deliveries"></div>
+        </div>
+        
+        <div class="handover-security">
+          <div class="handover-security-title">🔒 Security details</div>
+          <div class="security-grid">
+            <div class="security-field"><label>Alarm code (arm)</label><input type="text" id="h-alarm-arm" placeholder="e.g. 1234#"></div>
+            <div class="security-field"><label>Alarm code (disarm)</label><input type="text" id="h-alarm-disarm" placeholder="e.g. 5678#"></div>
+            <div class="security-field"><label>Security company name</label><input type="text" id="h-security-name" placeholder="e.g. ADT"></div>
+            <div class="security-field"><label>Security company phone</label><input type="text" id="h-security-phone" placeholder="Emergency line"></div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="card-head"><div class="card-icon">👋</div><div><div class="card-title">Neighbours & friends who know</div><div class="card-subtitle">People who can help in an emergency</div></div></div>
+        <div id="neighbours-list"></div>
+        <button class="add-neighbour-btn" onclick="addNeighbour()">+ Add neighbour or friend</button>
+      </div>
+      
+      <div class="card">
+        <div class="card-head"><div class="card-icon">📡</div><div><div class="card-title">Home essentials</div><div class="card-subtitle">Everything else they'll need</div></div></div>
+        <div class="handover-grid">
+          <div class="handover-item"><div class="handover-item-icon">📶</div><div class="handover-item-label">Wi-Fi name</div><input class="handover-input" id="h-wifi-name" type="text" placeholder="Network name"></div>
+          <div class="handover-item"><div class="handover-item-icon">🔐</div><div class="handover-item-label">Wi-Fi password</div><input class="handover-input" id="h-wifi-pass" type="text" placeholder="Password"></div>
+          <div class="handover-item"><div class="handover-item-icon">🗑️</div><div class="handover-item-label">Bin day</div><input class="handover-input" id="h-bin" type="text" placeholder="e.g. Wednesday — black bin"></div>
+          <div class="handover-item"><div class="handover-item-icon">🌱</div><div class="handover-item-label">Plants / garden</div><input class="handover-input" id="h-garden" type="text" placeholder="Watering schedule"></div>
+        </div>
+        <div style="margin-top:1rem;"><div class="field"><label>Any other home notes</label><textarea id="h-notes" placeholder="e.g. The front gate sticks — lift and push. The hot water takes 2 minutes. Don't use the top plug in the kitchen — it trips the circuit."></textarea></div></div>
+      </div>
+      <button class="next-btn" onclick="goTo('qrvault',q('qrvault'))">Next — QR Vault →</button>
+    </div>
+
+    <!-- ==================== SECTION 9: QR VAULT ==================== -->
+    <div class="section" id="sec-qrvault">
+      <div class="new-badge">⭐ NEW FEATURE</div>
+      <h1 class="page-title">Emergency <span>QR Vault</span></h1>
+      <p class="page-sub">Stick this QR code on your fridge or your pet's collar tag. If the worst happens, anyone — a stranger, a neighbour, a vet — scans it instantly with their phone camera and sees your pet's critical emergency information. No app or login required.</p>
+      
+      <div class="qr-vault-card">
+        <div class="qr-vault-inner">
+          <div>
+            <div class="qr-vault-title" id="qr-title">📲 Scan for Emergency Info</div>
+            <div class="qr-vault-sub">This QR code contains your pet's critical details — auto-filled from your profile. Print it and stick it somewhere visible.</div>
+            <div class="qr-info-row" id="qr-info-row">
+              <div class="qr-info-item">🐾 <strong>Pet:</strong> <span id="qi-name">Fill in Pet Profile first</span></div>
+              <div class="qr-info-item">🏥 <strong>Vet:</strong> <span id="qi-vet">---</span></div>
+              <div class="qr-info-item">📞 <strong>Owner:</strong> <span id="qi-owner">---</span></div>
+              <div class="qr-info-item">⚠️ <strong>Allergies:</strong> <span id="qi-allergy">---</span></div>
+              <div class="qr-info-item">💊 <strong>Microchip:</strong> <span id="qi-chip">---</span></div>
+            </div>
+            <div class="qr-actions">
+              <button class="qr-btn qr-btn-primary" onclick="printQR()">🖨️ Print QR card</button>
+              <button class="qr-btn qr-btn-secondary" onclick="regenerateQR()">↻ Refresh QR</button>
+            </div>
+          </div>
+          <div id="qr-code-box"><div class="qr-placeholder">Fill in your pet's name and vet number to generate your QR code</div></div>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="card-head"><div class="card-icon">💳</div><div><div class="card-title">Emergency Wallet Card</div><div class="card-subtitle">Auto-generated — print and leave with your sitter</div></div></div>
+        <div class="wallet-card-preview" id="wallet-preview">
+          <div class="wallet-pet-icon" id="wallet-icon">🐾</div>
+          <div><div class="wallet-name" id="wallet-name">Pet Name</div><div class="wallet-detail"><strong>Vet:</strong> <span id="wallet-vet">---</span><br><strong>Owner:</strong> <span id="wallet-owner">---</span><br><strong>Microchip:</strong> <span id="wallet-chip">---</span><br><strong>Allergies:</strong> <span id="wallet-allergy">---</span></div></div>
+        </div>
+        <button class="wallet-print-btn" onclick="printWalletCard()">🖨️ Print wallet card</button>
+      </div>
+      <button class="next-btn" onclick="goTo('personality',q('personality'))">Next — Pet Personality →</button>
+    </div>
+
+    <!-- ==================== SECTION 10: PET PERSONALITY ==================== -->
+    <div class="section" id="sec-personality">
+      <div class="new-badge">⭐ NEW FEATURE</div>
+      <h1 class="page-title">Pet <span>Personality</span> Summary</h1>
+      <p class="page-sub">A quick guide to who your pet really is — so your sitter understands them faster.</p>
+      
+      <div class="personality-card" id="personality-card">
+        <div class="personality-header">
+          <div class="personality-icon" id="personality-icon">🐕</div>
+          <div>
+            <div class="personality-title" id="personality-title">Getting to know your pet</div>
+            <div class="personality-sub" id="personality-sub">Fill in their personality traits below</div>
+          </div>
+        </div>
+        <div id="personality-badges" class="personality-badges"></div>
+      </div>
+      
+      <div class="card">
+        <div class="card-head"><div class="card-icon">😊</div><div><div class="card-title">Personality traits</div><div class="card-subtitle">Tell us what makes your pet unique</div></div></div>
+        <div class="field-grid">
+          <div class="field"><label>Activity level (1=calm, 5=very active)</label><select id="p-activity" onchange="updatePersonality()"><option value="1">1 — Very calm / couch potato</option><option value="2">2 — Mostly relaxed</option><option value="3" selected>3 — Normal energy</option><option value="4">4 — Energetic</option><option value="5">5 — Very active / needs lots of exercise</option></select></div>
+          <div class="field"><label>Social with strangers</label><select id="p-social" onchange="updatePersonality()"><option>Very social — loves everyone</option><option>Selective — warms up slowly</option><option>Shy at first — needs patience</option><option>Prefers to observe from a distance</option></select></div>
+          <div class="field"><label>Best time of day</label><select id="p-best-time" onchange="updatePersonality()"><option>Morning — energetic at sunrise</option><option>Afternoon — enjoys midday naps</option><option>Evening — most active at night</option><option>Anytime — flexible schedule</option></select></div>
+          <div class="field"><label>Favorite activity</label><input type="text" id="p-fav-activity" placeholder="e.g. Fetch, napping by the window, chasing toys" oninput="updatePersonality()"></div>
+          <div class="field span-2"><label>What makes them happiest</label><input type="text" id="p-happy" placeholder="e.g. Belly rubs, being brushed, sitting in the garden" oninput="updatePersonality()"></div>
+          <div class="field span-2"><label>What to avoid</label><input type="text" id="p-avoid" placeholder="e.g. Loud noises, strangers reaching over their head, sudden movements" oninput="updatePersonality()"></div>
+          <div class="field span-2"><label>One fun fact about them</label><input type="text" id="p-fun-fact" placeholder="e.g. Can open doors, knows 15 tricks, gives high-fives" oninput="updatePersonality()"></div>
+        </div>
+      </div>
+      <button class="next-btn" onclick="goTo('activation',q('activation'))">Next — Emergency Contact Activation →</button>
+    </div>
+
+    <!-- ==================== SECTION 11: EMERGENCY CONTACT ACTIVATION ==================== -->
+    <div class="section" id="sec-activation">
+      <div class="new-badge">⭐ NEW FEATURE</div>
+      <h1 class="page-title">Emergency <span>Contact Activation</span></h1>
+      <p class="page-sub">What your sitter does when you're unreachable — a clear, step-by-step protocol.</p>
+      
+      <div class="emergency-activation">
+        <div class="activation-header">
+          <div class="activation-icon">📞</div>
+          <div class="activation-title">Owner unreachable protocol</div>
+        </div>
+        <div class="activation-step"><div class="activation-num">1</div><div class="activation-text">Call owner twice — 5 minutes apart. Leave a clear voicemail with your name, pet's name, and the situation.</div></div>
+        <div class="activation-step"><div class="activation-num">2</div><div class="activation-text">Call backup contact listed in the profile. If they answer, ask them to try reaching the owner.</div></div>
+        <div class="activation-step"><div class="activation-num">3</div><div class="activation-text">If no response after 15 minutes AND it's a genuine emergency (Red Zone symptoms), proceed to the vet.</div></div>
+        <div class="activation-step"><div class="activation-num">4</div><div class="activation-text">At the vet, show them this authorization. The vet will treat based on medical necessity.</div></div>
+        <div class="activation-step"><div class="activation-num">5</div><div class="activation-text">Continue trying the owner every 30 minutes. Update them via text when they become reachable.</div></div>
+        <div style="margin-top: 12px; padding: 8px; background: rgba(224,122,95,0.15); border-radius: 8px; font-size: 12px; color: var(--danger);"><strong>📌 Important:</strong> This protocol is only for genuine emergencies. For non-urgent matters, wait for owner response.</div>
+      </div>
+      
+      <div class="card">
+        <div class="card-head"><div class="card-icon">📋</div><div><div class="card-title">Backup contact details</div><div class="card-subtitle">Who to call if owner doesn't answer</div></div></div>
+        <div class="field-grid">
+          <div class="field"><label>Backup contact name</label><input type="text" id="a-backup-name" placeholder="e.g. Jane Smith"></div>
+          <div class="field"><label>Backup contact phone</label><input type="text" id="a-backup-phone" placeholder="Mobile number"></div>
+          <div class="field"><label>Backup contact relationship</label><input type="text" id="a-backup-relation" placeholder="e.g. Neighbour, family member"></div>
+          <div class="field"><label>Alternate vet (if primary unavailable)</label><input type="text" id="a-alt-vet" placeholder="Name and phone number"></div>
+        </div>
+      </div>
+      <button class="next-btn" onclick="goTo('trip',q('trip'))">Next — Trip Ready Planner →</button>
+    </div>
+
+    <!-- ==================== SECTION 12: TRIP READY PLANNER ==================== -->
+    <div class="section" id="sec-trip">
+      <div class="new-badge">✈️ PRO FEATURE</div>
+      <h1 class="page-title">Trip Ready <span>Planner</span></h1>
+      <p class="page-sub">The complete international pet travel checklist — 47 tasks across 5 phases. Built so nothing falls through the cracks when taking your pet across borders.</p>
+      
+      <div class="card" style="background:linear-gradient(135deg,var(--dark),var(--charcoal));border:2px solid var(--orange);margin-bottom:1.5rem;">
+        <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+          <div class="health-score-ring" style="--score-pct:0%;width:90px;height:90px;" id="trip-ring">
+            <div class="health-score-inner" style="width:64px;height:64px;">
+              <div class="health-score-num" style="font-size:20px;" id="trip-pct-num">0%</div>
+              <div class="health-score-label">complete</div>
+            </div>
+          </div>
+          <div>
+            <div style="font-family:'Playfair Display',serif;font-size:17px;color:#fff;">Your travel readiness</div>
+            <div style="font-size:12px;color:rgba(255,255,255,0.45);margin-top:3px;" id="trip-status-text">Complete the checklist below to prepare for international travel</div>
+            <div class="trip-progress-bar" style="width:200px;margin-top:10px;background:rgba(255,255,255,0.1);"><div class="trip-progress-fill" id="trip-progress-fill" style="width:0%;"></div></div>
+          </div>
+        </div>
+      </div>
+      
+      <div id="trip-phases"></div>
+      <button class="next-btn" onclick="goTo('healthscore',q('healthscore'))">Next — Vet Health Score →</button>
+    </div>
+
+    <!-- ==================== SECTION 13: VET HEALTH SCORE ==================== -->
+    <div class="section" id="sec-healthscore">
+      <div class="new-badge">⭐ PRO EXCLUSIVE</div>
+      <h1 class="page-title">Vet Health <span>Score</span></h1>
+      <p class="page-sub">Answer 8 quick questions about your pet today. The Vet Health Score gives your sitter an instant snapshot of how your pet is doing — and flags when it's time to call the vet. Run this every day during your trip.</p>
+      
+      <div class="hs-result" id="hs-result-card">
+        <div class="health-score-ring" id="hs-ring" style="--score-pct:0%;">
+          <div class="health-score-inner">
+            <div class="health-score-num" id="hs-score-num">0</div>
+            <div class="health-score-label">/ 100</div>
+          </div>
+        </div>
+        <div class="hs-interpretation">
+          <div class="hs-title" id="hs-title">Complete the assessment below</div>
+          <div class="hs-detail" id="hs-detail">Answer each question honestly based on what you observe right now. The score updates automatically.</div>
+        </div>
+      </div>
+      
+      <div id="health-questions"></div>
+      
+      <button class="next-btn" style="background:#25D366;margin-bottom:16px;" onclick="sendHealthToWhatsApp()">📲 WhatsApp health score to owner</button>
+      <button class="next-btn" onclick="goTo('pdfvault',q('pdfvault'))">Next — PDF Vault →</button>
+    </div>
+
+    <!-- ==================== SECTION 14: PDF VAULT ==================== -->
+    <div class="section" id="sec-pdfvault">
+      <div class="new-badge">📄 PRO FEATURE</div>
+      <h1 class="page-title">PDF <span>Vault</span></h1>
+      <p class="page-sub">Generate a complete, print-ready emergency PDF for your pet sitter. Everything on one professional document — no app, no login, no QR code needed.</p>
+      
+      <div class="card" style="background:linear-gradient(135deg,var(--dark),var(--charcoal));border:2px solid var(--orange);margin-bottom:1.5rem;">
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:1rem;">
+          <div style="width:48px;height:48px;border-radius:14px;background:rgba(232,88,10,0.2);border:2px solid var(--orange);display:flex;align-items:center;justify-content:center;font-size:24px;">📄</div>
+          <div>
+            <div style="font-family:'Playfair Display',serif;font-size:17px;color:#fff;">SitterVault Emergency PDF</div>
+            <div style="font-size:12px;color:rgba(255,255,255,0.45);margin-top:2px;">Auto-filled from your profile. Print and stick on the fridge.</div>
+          </div>
+        </div>
+        <div id="pdf-preview-lines" style="font-size:13px;color:rgba(255,255,255,0.65);line-height:2;margin-bottom:1rem;"></div>
+        <button class="share-btn" onclick="generatePDF()" style="width:100%;justify-content:center;border-radius:12px;padding:13px;">🖨️ Generate & Print Emergency PDF</button>
+      </div>
+      
+      <div class="card">
+        <div class="card-head"><div class="card-icon">💳</div><div><div class="card-title">Fridge Summary Card</div><div class="card-subtitle">Compact A6 card — auto-filled, print and laminate</div></div></div>
+        <div class="wallet-card-preview" id="pdf-wallet-preview">
+          <div class="wallet-pet-icon" id="pdf-wallet-icon">🐾</div>
+          <div><div class="wallet-name" id="pdf-wallet-name">Pet Name</div><div class="wallet-detail"><strong>Vet:</strong> <span id="pdf-wallet-vet">---</span><br><strong>Owner:</strong> <span id="pdf-wallet-owner">---</span><br><strong>Allergies:</strong> <span id="pdf-wallet-allergy">---</span></div></div>
+        </div>
+        <button class="wallet-print-btn" onclick="printFridgeCard()">🖨️ Print fridge card</button>
+      </div>
+      <button class="next-btn" onclick="goTo('auth',q('auth'))">Next — Authorization Form →</button>
+    </div>
+
+    <!-- ==================== SECTION 15: AUTHORIZATION ==================== -->
+    <div class="section" id="sec-auth">
+      <h1 class="page-title">Vet Care <span>Authorization</span></h1>
+      <p class="page-sub">A professional authorization giving your sitter permission to seek emergency vet care in your absence.</p>
+      
+      <div class="card">
+        <div class="card-head"><div class="card-icon" style="background:var(--cream);">🏛️</div><div><div class="card-title">Authorization statement</div><div class="card-subtitle">Fill in all fields — both parties sign below</div></div></div>
+        
+        <div class="auth-statement">
+          I, <span class="auth-inline"><input type="text" id="a-owner" placeholder="Owner full name"></span>, hereby authorize <span class="auth-inline"><input type="text" id="a-sitter" placeholder="Sitter's full name"></span> to seek emergency veterinary care for my pet <span class="auth-inline"><input type="text" id="a-petname" placeholder="Pet's name"></span> in my absence, up to a pre-approved amount of:
+          <div class="spend-box"><span class="spend-currency">R</span><input type="text" id="a-spend" placeholder="e.g. 5,000"></div><br>
+          This authorization is valid from <span class="auth-inline"><input type="date" id="a-from" style="font-size:13px;font-weight:400;"></span> to <span class="auth-inline"><input type="date" id="a-to" style="font-size:13px;font-weight:400;"></span>.
+        </div>
+        
+        <div class="field-grid">
+          <div class="field"><label>Preferred vet clinic</label><input type="text" id="a-vet-name" placeholder="Clinic name"></div>
+          <div class="field"><label>Vet clinic phone</label><input type="text" id="a-vet-phone" placeholder="Emergency line"></div>
+          <div class="field span-2"><label>Vet clinic address</label><input type="text" id="a-vet-addr" placeholder="Street, City"></div>
+          <div class="field"><label>Known allergies</label><input type="text" id="a-allergies" placeholder="Or None"></div>
+          <div class="field"><label>Current medications</label><input type="text" id="a-meds" placeholder="Name + dosage"></div>
+          <div class="field span-2"><label>Pre-existing conditions</label><input type="text" id="a-conditions" placeholder="e.g. Separation anxiety, hip dysplasia — or None"></div>
+        </div>
+        
+        <div style="margin-top:0.75rem;">
+          <div style="font-size:12px;font-weight:500;color:var(--muted);margin-bottom:10px;">Preferred treatment approach</div>
+          <div class="check-row" style="margin-bottom:8px;"><div class="cb" onclick="this.classList.toggle('on')"></div> Proceed with all necessary care without delay</div>
+          <div class="check-row"><div class="cb" onclick="this.classList.toggle('on')"></div> Contact me before any major surgery or procedure</div>
+        </div>
+        
+        <div class="sig-grid">
+          <div class="sig-block"><label>Owner signature & date</label><div style="height:48px;"></div></div>
+          <div class="sig-block"><label>Sitter signature & date</label><div style="height:48px;"></div></div>
+        </div>
+        
+        <div class="disclaimer-card">
+          <div class="disclaimer-title">⚠ Important disclaimer</div>
+          <p>This form is a communication tool between pet owner and caretaker. It is NOT a substitute for legal or veterinary advice. The binding nature of this authorization may vary by jurisdiction. Always consult your veterinarian for official medical directives. VuraPet assumes no liability for medical decisions made using this document.</p>
+        </div>
+      </div>
+      
+      <div class="complete-cta">
+        <div style="font-size:40px;">🎉</div>
+        <div><div class="complete-cta-text">Your Vault is complete!</div><div class="complete-cta-sub">15 sections. Everything your sitter needs. Download, print, or share the link before you leave.</div></div>
+      </div>
+      
+      <button class="next-btn" onclick="openShare()">Share vault with sitter →</button>
+      
+      <div class="vault-footer">
+        <div class="footer-logo">Vura<span style="color:var(--orange);">Pet</span></div>
+        <div style="font-size:12px;color:var(--muted);">Professional pet care, made simple.</div>
+        <div class="footer-links">
+          <a class="footer-link" href="https://vurapet.co.za" target="_blank">vurapet.co.za</a>
+          <a class="footer-link" href="mailto:support@vurapet.co.za">support@vurapet.co.za</a>
+        </div>
+      </div>
+    </div>
     
   </main>
 </div>
 
-<nav class="mobile-nav">
-  <div class="mob-nav-item active" onclick="goTo('profile',null)"><span class="mob-icon">🐾</span>Profile</div>
-  <div class="mob-nav-item" onclick="goTo('emergency',null)"><span class="mob-icon">🚨</span>Emergency</div>
-  <div class="mob-nav-item" onclick="goTo('tenmin',null)"><span class="mob-icon">⏱️</span>10 Min</div>
-  <div class="mob-nav-item" onclick="goTo('videos',null)"><span class="mob-icon">📹</span>Videos</div>
-  <div class="mob-nav-item" onclick="goTo('schedule',null)"><span class="mob-icon">📅</span>Schedule</div>
-  <div class="mob-nav-item" onclick="goTo('snapshot',null)"><span class="mob-icon">🌡️</span>Health</div>
-  <div class="mob-nav-item" onclick="goTo('quirks',null)"><span class="mob-icon">💡</span>Quirks</div>
-  <div class="mob-nav-item" onclick="goTo('handover',null)"><span class="mob-icon">🏠</span>Home</div>
-  <div class="mob-nav-item" onclick="goTo('qrvault',null)"><span class="mob-icon">📲</span>QR</div>
-  <div class="mob-nav-item" onclick="goTo('personality',null)"><span class="mob-icon">🎭</span>Personality</div>
+<!-- MOBILE NAV -->
+<nav class="mobile-nav" id="mobile-nav">
+  <div class="mob-nav-item active" onclick="goTo('profile',q('profile'));setMobActive(this)"><span class="mob-icon">🐾</span>Profile</div>
+  <div class="mob-nav-item" onclick="goTo('emergency',q('emergency'));setMobActive(this)"><span class="mob-icon">🚨</span>Emergency</div>
+  <div class="mob-nav-item" onclick="goTo('tenmin',q('tenmin'));setMobActive(this)"><span class="mob-icon">⏱️</span>10 Min</div>
+  <div class="mob-nav-item" onclick="goTo('videos',q('videos'));setMobActive(this)"><span class="mob-icon">📹</span>Videos</div>
+  <div class="mob-nav-item" onclick="goTo('schedule',q('schedule'));setMobActive(this)"><span class="mob-icon">📅</span>Schedule</div>
+  <div class="mob-nav-item" onclick="goTo('snapshot',q('snapshot'));setMobActive(this)"><span class="mob-icon">🌡️</span>Health</div>
+  <div class="mob-nav-item" onclick="goTo('quirks',q('quirks'));setMobActive(this)"><span class="mob-icon">💡</span>Quirks</div>
+  <div class="mob-nav-item" onclick="goTo('handover',q('handover'));setMobActive(this)"><span class="mob-icon">🏠</span>Home</div>
+  <div class="mob-nav-item" onclick="goTo('qrvault',q('qrvault'));setMobActive(this)"><span class="mob-icon">📲</span>QR</div>
+  <div class="mob-nav-item" onclick="goTo('personality',q('personality'));setMobActive(this)"><span class="mob-icon">🎭</span>Personality</div>
 </nav>
 
+<!-- SHARE MODAL -->
 <div class="modal-bg" id="share-modal">
   <div class="modal">
     <h2>Share your Vault</h2>
-    <p>Your sitter can access everything they need with any of these options.</p>
+    <p id="share-modal-desc">Send your pet sitter a private link. They can view everything and check off tasks — but cannot change your saved information.</p>
     <div class="share-options">
+      <div class="share-opt featured" onclick="generateAndCopySitterLink()"><div class="share-opt-icon">🔗</div><div class="share-opt-label">Sitter link</div><div class="share-opt-sub">Unique private URL — recommended</div></div>
       <div class="share-opt" onclick="doPrint()"><div class="share-opt-icon">🖨️</div><div class="share-opt-label">Print PDF</div><div class="share-opt-sub">Leave on the counter</div></div>
       <div class="share-opt" onclick="doEmail()"><div class="share-opt-icon">📧</div><div class="share-opt-label">Email to sitter</div><div class="share-opt-sub">Send as attachment</div></div>
-      <div class="share-opt" onclick="doCopy()"><div class="share-opt-icon">🔗</div><div class="share-opt-label">Copy link</div><div class="share-opt-sub">Share instantly</div></div>
+      <div class="share-opt" onclick="doCopy()"><div class="share-opt-icon">📋</div><div class="share-opt-label">Copy page URL</div><div class="share-opt-sub">Your logged-in page</div></div>
       <div class="share-opt" onclick="doDownload()"><div class="share-opt-icon">💾</div><div class="share-opt-label">Save offline</div><div class="share-opt-sub">Download HTML file</div></div>
     </div>
+    <div class="sitter-link-box" id="sitter-link-box"></div>
     <button class="modal-close" onclick="closeShare()">Close</button>
   </div>
 </div>
@@ -615,121 +1117,430 @@ body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--c
 <div class="toast" id="toast"></div>
 
 <script>
-// ==================== SUPABASE CONFIGURATION ====================
-// ⚠️ IMPORTANT: Replace these with YOUR actual Supabase keys ⚠️
+// ==================== SUPABASE CONFIG ====================
+// Replace with your project values from Supabase → Settings → API
 const SUPABASE_URL = 'https://dzwzllzughmajqtechti.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR6d3psbHp1Z2htYWpxdGVjaHRpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0NzM3NzgsImV4cCI6MjA5NDA0OTc3OH0.3PrkkaRdeAa9klS_DhE0YnCnVDn_IskJ-RI0o3jpKzQ';
 
-let currentEmail = null;
-let currentPetIndex = 0;
-let pets = [];
+let supabaseClient = null;
+let currentUser = null;
+let isSitterMode = false;
+let sitterToken = null;
+let authMode = 'signin';
+let cloudSaveTimer = null;
+let vaultRowId = null;
 
-// ==================== SUPABASE FUNCTIONS ====================
-async function dbLoad(email) {
-  try {
-    const response = await fetch(`${SUPABASE_URL}/rest/v1/pet_sitter_vaults?email=eq.${encodeURIComponent(email.toLowerCase())}&select=*`, {
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` }
+function isCloudConfigured() {
+  return SUPABASE_URL && SUPABASE_ANON_KEY &&
+    !SUPABASE_URL.includes('YOUR_') && !SUPABASE_ANON_KEY.includes('YOUR_');
+}
+
+function initSupabase() {
+  if (!isCloudConfigured() || typeof supabase === 'undefined') return null;
+  if (!supabaseClient) supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  return supabaseClient;
+}
+
+// ==================== VAULT DATA (cloud sync) ====================
+function collectVaultData() {
+  const fields = {};
+  document.querySelectorAll('input[id], textarea[id], select[id]').forEach(el => {
+    if (el.id.startsWith('auth-')) return;
+    if (el.type === 'checkbox') fields[el.id] = el.checked;
+    else fields[el.id] = el.value;
+  });
+  const videos = {};
+  for (let i = 0; i < videoCount; i++) {
+    videos[i] = getVideoRecord(i);
+  }
+  const schedule = {};
+  SCHEDULE_ROWS.forEach((_, idx) => {
+    schedule[idx] = document.getElementById(`schedule_${idx}`)?.value || localStorage.getItem(`schedule_${idx}`) || '';
+  });
+  const cbStates = Array.from(document.querySelectorAll('.cb')).map(cb => cb.classList.contains('on'));
+  const conditions = {};
+  document.querySelectorAll('[data-cond]').forEach(el => {
+    if (el.dataset.cond) conditions[el.dataset.cond] = el.classList.contains('active');
+  });
+  const snapshotState = [];
+  document.querySelectorAll('.snapshot-day').forEach(day => {
+    snapshotState.push({
+      mood: day.querySelector('.mood-btn.selected')?.textContent?.trim() || '',
+      ticks: Array.from(day.querySelectorAll('.snapshot-check')).map(el => el.classList.contains('ticked')),
+      notes: day.querySelector('.snapshot-notes-field')?.value || ''
     });
-    const data = await response.json();
-    return data && data.length > 0 ? data[0] : null;
-  } catch (e) {
-    console.error('DB load error:', e);
-    return null;
-  }
+  });
+  return {
+    pets,
+    currentPetIndex,
+    neighbours,
+    tripProgress,
+    healthAnswers,
+    videoCount,
+    snapshotCount,
+    fields,
+    videos,
+    schedule,
+    cbStates,
+    conditions,
+    snapshotState
+  };
 }
 
-async function dbSave(email, data) {
-  try {
-    const existing = await dbLoad(email);
-    const payload = { email: email.toLowerCase(), pet_data: JSON.stringify(data), last_accessed: new Date().toISOString() };
-    if (existing) {
-      await fetch(`${SUPABASE_URL}/rest/v1/pet_sitter_vaults?email=eq.${encodeURIComponent(email.toLowerCase())}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}`, 'Prefer': 'return=minimal' },
-        body: JSON.stringify(payload)
-      });
-    } else {
-      await fetch(`${SUPABASE_URL}/rest/v1/pet_sitter_vaults`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${SUPABASE_ANON_KEY}`, 'Prefer': 'return=minimal' },
-        body: JSON.stringify({ ...payload, created_at: new Date().toISOString() })
-      });
-    }
-    return true;
-  } catch (e) {
-    console.error('DB save error:', e);
-    return false;
+function applyVaultData(data) {
+  if (!data) return;
+  if (data.pets && data.pets.length) {
+    pets = data.pets;
+    currentPetIndex = data.currentPetIndex || 0;
+    localStorage.setItem('vuraPets', JSON.stringify(pets));
   }
+  if (data.neighbours) {
+    neighbours = data.neighbours;
+    localStorage.setItem('neighbours', JSON.stringify(neighbours));
+  }
+  if (data.tripProgress) {
+    tripProgress = data.tripProgress;
+    localStorage.setItem('tripProgress', JSON.stringify(tripProgress));
+  }
+  if (data.healthAnswers) healthAnswers = data.healthAnswers;
+  if (data.videoCount) videoCount = data.videoCount;
+  if (data.videos) {
+    Object.keys(data.videos).forEach(k => {
+      const v = data.videos[k];
+      if (typeof v === 'string') {
+        videoData[k] = { url: v, name: '' };
+        localStorage.setItem(`video_${k}`, v);
+      } else if (v && v.url) {
+        videoData[k] = { url: v.url, name: v.name || '' };
+        localStorage.setItem(`video_${k}`, v.url);
+      }
+    });
+  }
+  if (data.schedule) {
+    Object.keys(data.schedule).forEach(k => localStorage.setItem(`schedule_${k}`, data.schedule[k]));
+  }
+  if (data.fields) {
+    Object.keys(data.fields).forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (el.type === 'checkbox') el.checked = !!data.fields[id];
+      else el.value = data.fields[id];
+    });
+  }
+  renderPetSelector();
+  loadPet(currentPetIndex);
+  buildSchedule();
+  renderVideos();
+  renderNeighbours();
+  renderTripPlanner();
+  renderHealthScore();
+  if (data.conditions) {
+    Object.keys(data.conditions).forEach(cond => {
+      const tag = document.querySelector(`[data-cond="${cond}"]`);
+      const proto = document.getElementById('condition-' + cond);
+      if (tag && data.conditions[cond]) {
+        tag.classList.remove('inactive');
+        tag.classList.add('active');
+        if (proto) proto.classList.add('show');
+      }
+    });
+  }
+  if (data.healthAnswers) {
+    Object.keys(data.healthAnswers).forEach(q => {
+      const score = data.healthAnswers[q];
+      const container = document.querySelectorAll('.hs-question')[q];
+      if (!container) return;
+      container.querySelectorAll('.hs-opt').forEach(opt => {
+        if (parseInt(opt.dataset.score) === score) {
+          opt.classList.add('sel-' + opt.dataset.color);
+        }
+      });
+    });
+    updateHealthScore();
+  }
+  const snapDays = document.getElementById('snapshot-days');
+  if (snapDays && data.snapshotState && data.snapshotState.length) {
+    snapDays.innerHTML = '';
+    snapshotCount = 0;
+    data.snapshotState.forEach(() => addSnapshotDay());
+    document.querySelectorAll('.snapshot-day').forEach((day, i) => {
+      const s = data.snapshotState[i];
+      if (!s) return;
+      if (s.mood) {
+        day.querySelectorAll('.mood-btn').forEach(btn => {
+          btn.classList.toggle('selected', btn.textContent.trim() === s.mood);
+        });
+      }
+      day.querySelectorAll('.snapshot-check').forEach((el, j) => {
+        if (s.ticks && s.ticks[j]) el.classList.add('ticked');
+      });
+      const notes = day.querySelector('.snapshot-notes-field');
+      if (notes && s.notes) notes.value = s.notes;
+    });
+  }
+  if (data.cbStates && data.cbStates.length) {
+    document.querySelectorAll('.cb').forEach((cb, i) => {
+      cb.classList.toggle('on', !!data.cbStates[i]);
+    });
+  }
+  liveProfile();
+  buildTenMin();
+  updateQR();
+  updateWalletCard();
+  updatePersonality();
+  updatePDFPreview();
+  checkConditions();
+  updateProgress();
 }
 
-// ==================== SESSION MANAGEMENT ====================
-async function initSession() {
-  const urlParams = new URLSearchParams(window.location.search);
-  const emailParam = urlParams.get('email');
-  
-  if (emailParam) {
-    currentEmail = emailParam;
-    localStorage.setItem('vp_email', currentEmail);
+function collectSitterProgress() {
+  return {
+    tripProgress,
+    cbStates: Array.from(document.querySelectorAll('.cb')).map(cb => cb.classList.contains('on')),
+    snapshotState: Array.from(document.querySelectorAll('.snapshot-day')).map(day => ({
+      mood: day.querySelector('.mood-btn.selected')?.textContent?.trim() || '',
+      ticks: Array.from(day.querySelectorAll('.snapshot-check')).map(el => el.classList.contains('ticked')),
+      notes: day.querySelector('.snapshot-notes-field')?.value || ''
+    }))
+  };
+}
+
+function scheduleCloudSave() {
+  if (isSitterMode) {
+    scheduleSitterSave();
+    return;
+  }
+  if (!currentUser || !supabaseClient) return;
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = setTimeout(saveVaultToCloud, 1200);
+}
+
+function scheduleSitterSave() {
+  if (!sitterToken || !supabaseClient) return;
+  clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = setTimeout(async () => {
+    const progress = collectSitterProgress();
+    await supabaseClient.rpc('update_sitter_progress', { p_token: sitterToken, p_progress: progress });
+  }, 800);
+}
+
+async function saveVaultToCloud() {
+  if (!currentUser || !supabaseClient) return;
+  const data = collectVaultData();
+  const { error } = await supabaseClient.from('vaults').upsert(
+    { user_id: currentUser.id, data, updated_at: new Date().toISOString() },
+    { onConflict: 'user_id' }
+  );
+  if (error) console.error('Vault save failed:', error);
+}
+
+async function loadVaultFromCloud() {
+  if (!currentUser || !supabaseClient) return;
+  const { data: row, error } = await supabaseClient.from('vaults').select('id, data').eq('user_id', currentUser.id).maybeSingle();
+  if (error) { console.error(error); return; }
+  vaultRowId = row?.id || null;
+  if (row?.data && Object.keys(row.data).length) {
+    applyVaultData(row.data);
   } else {
-    currentEmail = localStorage.getItem('vp_email');
-  }
-  
-  if (!currentEmail) {
-    const email = prompt('Enter your email to save your vault:');
-    if (email && email.includes('@')) {
-      currentEmail = email;
-      localStorage.setItem('vp_email', currentEmail);
-    } else {
-      alert('A valid email is required to save your data.');
+    const migrated = collectVaultData();
+    if (migrated.pets?.length || localStorage.getItem('vuraPets')) {
+      await supabaseClient.from('vaults').upsert({ user_id: currentUser.id, data: migrated }, { onConflict: 'user_id' });
     }
   }
-  
-  if (currentEmail) {
-    document.getElementById('session-email').innerText = currentEmail;
-    await loadFromSupabase();
-    startAutoSave();
+}
+
+async function loadSitterVault(token) {
+  initSupabase();
+  if (!supabaseClient) throw new Error('Supabase is not configured');
+  const { data, error } = await supabaseClient.rpc('get_vault_by_sitter_token', { p_token: token });
+  if (error) throw error;
+  applyVaultData(data);
+}
+
+function setSitterMode(on) {
+  isSitterMode = on;
+  document.body.classList.toggle('sitter-mode', on);
+  document.getElementById('sitter-banner')?.classList.toggle('show', on);
+  document.getElementById('auth-overlay')?.classList.add('hidden');
+  document.getElementById('logout-btn').style.display = 'none';
+  document.getElementById('share-header-btn').style.display = on ? 'none' : '';
+  const emailEl = document.getElementById('session-email');
+  if (emailEl) emailEl.textContent = on ? '👤 Pet sitter access' : (currentUser?.email || '');
+}
+
+function showAuthScreen() {
+  document.getElementById('auth-overlay')?.classList.remove('hidden');
+  document.getElementById('auth-guest').style.display = isCloudConfigured() ? 'none' : 'block';
+}
+
+function hideAuthAndUseLocal() {
+  document.getElementById('auth-overlay')?.classList.add('hidden');
+  showToast('Using local storage only — configure Supabase for private cloud sync');
+}
+
+function toggleAuthMode() {
+  authMode = authMode === 'signin' ? 'signup' : 'signin';
+  document.getElementById('auth-submit').textContent = authMode === 'signin' ? 'Sign in' : 'Create account';
+  document.getElementById('auth-toggle-text').textContent = authMode === 'signin' ? "Don't have an account?" : 'Already have an account?';
+  document.querySelector('#auth-toggle-text + a').textContent = authMode === 'signin' ? 'Create one' : 'Sign in';
+  document.getElementById('auth-subtitle').textContent = authMode === 'signin'
+    ? 'Sign in with your email and password to keep your pet\'s information private and secure.'
+    : 'Create a free account. Your email is your username — your vault stays private to you.';
+}
+
+async function handleAuthSubmit() {
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const errEl = document.getElementById('auth-error');
+  errEl.textContent = '';
+  if (!email || !password) { errEl.textContent = 'Please enter email and password.'; return; }
+  if (!isCloudConfigured()) { errEl.textContent = 'Add your Supabase URL and key in the app settings (see SETUP.md).'; return; }
+  initSupabase();
+  const btn = document.getElementById('auth-submit');
+  btn.disabled = true;
+  btn.textContent = 'Please wait...';
+  try {
+    let result;
+    if (authMode === 'signup') {
+      result = await supabaseClient.auth.signUp({ email, password });
+    } else {
+      result = await supabaseClient.auth.signInWithPassword({ email, password });
+    }
+    if (result.error) throw result.error;
+    if (result.data.session) {
+      await onOwnerLoggedIn(result.data.session);
+      document.getElementById('auth-overlay').classList.add('hidden');
+      init();
+    } else if (authMode === 'signup') {
+      errEl.textContent = 'Check your email to confirm your account, then sign in.';
+    }
+  } catch (e) {
+    errEl.textContent = e.message || 'Sign in failed. Please try again.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = authMode === 'signin' ? 'Sign in' : 'Create account';
   }
 }
 
-async function loadFromSupabase() {
-  const data = await dbLoad(currentEmail);
-  if (data && data.pet_data) {
+async function onOwnerLoggedIn(session) {
+  currentUser = session.user;
+  document.getElementById('session-email').textContent = currentUser.email || '';
+  document.getElementById('logout-btn').style.display = 'inline-block';
+  await loadVaultFromCloud();
+}
+
+async function handleLogout(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  const btn = document.getElementById('logout-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Signing out...'; }
+  try {
+    initSupabase();
+    if (supabaseClient) {
+      const { error } = await supabaseClient.auth.signOut();
+      if (error) throw error;
+    }
+  } catch (err) {
+    console.error(err);
+    showToast('Sign out failed — try again');
+    if (btn) { btn.disabled = false; btn.textContent = 'Sign out'; }
+    return;
+  }
+  currentUser = null;
+  vaultRowId = null;
+  document.getElementById('session-email').textContent = '';
+  document.getElementById('logout-btn').style.display = 'none';
+  document.getElementById('auth-overlay')?.classList.remove('hidden');
+  const path = (location.pathname && location.pathname !== '/') ? location.pathname : '/index.html';
+  location.replace(location.origin + path);
+}
+
+async function generateAndCopySitterLink() {
+  if (!currentUser || !supabaseClient) {
+    showToast('Sign in first to create a sitter link');
+    return;
+  }
+  await saveVaultToCloud();
+  let { data: vault } = await supabaseClient.from('vaults').select('id').eq('user_id', currentUser.id).single();
+  if (!vault) {
+    await supabaseClient.from('vaults').insert({ user_id: currentUser.id, data: collectVaultData() });
+    ({ data: vault } = await supabaseClient.from('vaults').select('id').eq('user_id', currentUser.id).single());
+  }
+  const token = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '').slice(0, 8);
+  const { error } = await supabaseClient.from('sitter_links').insert({ vault_id: vault.id, token });
+  if (error) { showToast('Could not create link: ' + error.message); return; }
+  const base = location.origin + location.pathname;
+  const url = base + (base.includes('?') ? '&' : '?') + 'sitter=' + token;
+  const box = document.getElementById('sitter-link-box');
+  box.textContent = url;
+  box.classList.add('show');
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast('🔗 Sitter link copied! Send it to your pet sitter.');
+  } catch {
+    showToast('Link created — copy it from the box below');
+  }
+}
+
+async function bootstrap() {
+  sitterToken = new URLSearchParams(location.search).get('sitter');
+  if (sitterToken) {
     try {
-      const parsed = JSON.parse(data.pet_data);
-      if (parsed.pets) pets = parsed.pets;
-      if (parsed.currentPetIndex) currentPetIndex = parsed.currentPetIndex;
-      loadPet(currentPetIndex);
-      renderPetSelector();
-      updateProgress();
-      showToast('✅ Your vault loaded from secure cloud storage');
-    } catch(e) { console.error('Parse error:', e); }
+      initSupabase();
+      if (!isCloudConfigured()) {
+        showAuthScreen();
+        document.getElementById('auth-error').textContent = 'Configure Supabase in the app to use sitter links.';
+        return;
+      }
+      await loadSitterVault(sitterToken);
+      setSitterMode(true);
+      init();
+      showToast('Welcome — check off tasks as you complete them');
+    } catch (e) {
+      showAuthScreen();
+      document.getElementById('auth-error').textContent = 'This sitter link is invalid or has been revoked.';
+    }
+    return;
   }
-  
-  if (!pets || pets.length === 0) {
-    pets = [{ name: '', species: 'Dog', breed: '', age: '', weight: '', chip: '', allergies: '', meds: '', conditions: '', vetName: '', vetPhone: '', vetAddress: '', ownerPhone: '', backupContact: '', dates: '' }];
-    renderPetSelector();
-    loadPet(0);
+  if (!isCloudConfigured()) {
+    hideAuthAndUseLocal();
+    init();
+    return;
   }
-}
-
-async function saveToSupabase() {
-  if (!currentEmail) return;
-  const dataToSave = { pets: pets, currentPetIndex: currentPetIndex };
-  await dbSave(currentEmail, dataToSave);
-}
-
-function startAutoSave() {
-  setInterval(() => saveToSupabase(), 30000);
-  window.addEventListener('beforeunload', () => saveToSupabase());
-}
-
-function logout() {
-  currentEmail = null;
-  localStorage.removeItem('vp_email');
-  location.reload();
+  initSupabase();
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if (session) {
+    await onOwnerLoggedIn(session);
+    document.getElementById('auth-overlay').classList.add('hidden');
+    init();
+  } else {
+    showAuthScreen();
+  }
+  supabaseClient.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_IN' && session && !isSitterMode) {
+      await onOwnerLoggedIn(session);
+      document.getElementById('auth-overlay').classList.add('hidden');
+    }
+    if (event === 'SIGNED_OUT') {
+      currentUser = null;
+    }
+  });
 }
 
 // ==================== PET MANAGEMENT ====================
+let currentPetIndex = 0;
+let pets = [];
+
+function initPets() {
+  const saved = localStorage.getItem('vuraPets');
+  if (saved) {
+    pets = JSON.parse(saved);
+  } else {
+    pets = [{ name: '', species: 'Dog', breed: '', age: '', weight: '', chip: '', allergies: '', meds: '', conditions: '', vetName: '', vetPhone: '', vetAddress: '', ownerPhone: '', backupContact: '', dates: '' }];
+  }
+  renderPetSelector();
+  loadPet(currentPetIndex);
+}
+
 function renderPetSelector() {
   const container = document.getElementById('petSelector');
   if (!container) return;
@@ -751,21 +1562,29 @@ function renderPetSelector() {
 }
 
 function addPet() {
+  if (isSitterMode) return;
   if (pets.length >= 5) { showToast('Maximum 5 pets allowed'); return; }
   pets.push({ name: '', species: 'Dog', breed: '', age: '', weight: '', chip: '', allergies: '', meds: '', conditions: '', vetName: '', vetPhone: '', vetAddress: '', ownerPhone: '', backupContact: '', dates: '' });
+  savePets();
   currentPetIndex = pets.length - 1;
   renderPetSelector();
   loadPet(currentPetIndex);
-  saveToSupabase();
 }
 
 function removePet(index) {
+  if (isSitterMode) return;
   if (pets.length <= 1) { showToast('You need at least one pet'); return; }
   pets.splice(index, 1);
   if (currentPetIndex >= pets.length) currentPetIndex = pets.length - 1;
+  savePets();
   renderPetSelector();
   loadPet(currentPetIndex);
-  saveToSupabase();
+}
+
+function savePets() {
+  localStorage.setItem('vuraPets', JSON.stringify(pets));
+  updateProgress();
+  scheduleCloudSave();
 }
 
 function loadPet(index) {
@@ -783,9 +1602,14 @@ function loadPet(index) {
   document.getElementById('p-vet-name').value = pet.vetName || '';
   document.getElementById('p-vet-phone').value = pet.vetPhone || '';
   document.getElementById('p-vet-addr').value = pet.vetAddress || '';
-  document.getElementById('p-owner-phone').value = pet.ownerPhone || '';
+  const existingProfile = document.getElementById('p-owner-phone')?.value?.trim() || '';
+  const ownerFromEmergency = document.getElementById('e-owner')?.value?.trim() || '';
+  const ownerPhone = pet.ownerPhone || existingProfile || ownerFromEmergency || '';
+  document.getElementById('p-owner-phone').value = ownerPhone;
+  if (pets[currentPetIndex] && ownerPhone) pets[currentPetIndex].ownerPhone = ownerPhone;
   document.getElementById('p-backup').value = pet.backupContact || '';
   document.getElementById('p-dates').value = pet.dates || '';
+  syncOwner();
   liveProfile();
   buildTenMin();
   updateQR();
@@ -795,6 +1619,7 @@ function loadPet(index) {
 }
 
 function saveCurrentPet() {
+  if (isSitterMode) return;
   if (!pets[currentPetIndex]) return;
   pets[currentPetIndex].name = document.getElementById('p-name').value;
   pets[currentPetIndex].species = document.getElementById('p-species').value;
@@ -808,16 +1633,22 @@ function saveCurrentPet() {
   pets[currentPetIndex].vetName = document.getElementById('p-vet-name').value;
   pets[currentPetIndex].vetPhone = document.getElementById('p-vet-phone').value;
   pets[currentPetIndex].vetAddress = document.getElementById('p-vet-addr').value;
-  pets[currentPetIndex].ownerPhone = document.getElementById('p-owner-phone').value;
+  pets[currentPetIndex].ownerPhone = getOwnerPhone();
+  document.getElementById('p-owner-phone').value = pets[currentPetIndex].ownerPhone;
+  syncOwner();
   pets[currentPetIndex].backupContact = document.getElementById('p-backup').value;
   pets[currentPetIndex].dates = document.getElementById('p-dates').value;
+  savePets();
 }
 
+// Auto-save on input
 document.querySelectorAll('input, select, textarea').forEach(el => {
-  el.addEventListener('input', () => { saveCurrentPet(); updateProgress(); saveToSupabase(); });
+  el.addEventListener('input', () => { saveCurrentPet(); updateProgress(); });
 });
 
 // ==================== NAVIGATION ====================
+function q(id) { return document.querySelector(`[data-sec="${id}"]`); }
+
 function goTo(id, navEl) {
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
@@ -827,19 +1658,27 @@ function goTo(id, navEl) {
   updateProgress();
 }
 
-// ==================== BASIC FUNCTIONS (SAME AS PREVIOUS WORKING VERSION) ====================
+function setMobActive(el) {
+  document.querySelectorAll('.mob-nav-item').forEach(m => m.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ==================== PROFILE FUNCTIONS ====================
 function liveProfile() {
   const name = document.getElementById('p-name').value || "Your Pet's Name";
   const species = document.getElementById('p-species').value;
   const breed = document.getElementById('p-breed').value;
   const age = document.getElementById('p-age').value;
   const weight = document.getElementById('p-weight').value;
+  
   document.getElementById('hero-name').textContent = name;
   let sub = breed || 'Add breed below';
   if (age) sub += ' · ' + age;
   document.getElementById('hero-sub').textContent = sub;
+  
   const emojiMap = { Dog: '🐶', Cat: '🐱', Rabbit: '🐰', Bird: '🐦', Other: '🐾' };
   document.getElementById('avatar-emoji').textContent = emojiMap[species] || '🐾';
+  
   const tags = [];
   if (species) tags.push(species);
   if (weight) tags.push(weight);
@@ -847,48 +1686,419 @@ function liveProfile() {
   updateProgress();
 }
 
-function syncVet() { const v = document.getElementById('p-vet-phone').value; const t = document.getElementById('e-vet'); if (t && v) t.value = v; }
-function syncOwner() { const v = document.getElementById('p-owner-phone').value; const t = document.getElementById('e-owner'); if (t && v) t.value = v; }
+function getOwnerPhone() {
+  const profile = document.getElementById('p-owner-phone')?.value?.trim() || '';
+  const emergency = document.getElementById('e-owner')?.value?.trim() || '';
+  return profile || emergency;
+}
 
+function syncVet() {
+  const v = document.getElementById('p-vet-phone').value;
+  const t = document.getElementById('e-vet');
+  if (t && v) t.value = v;
+}
+function syncOwner() {
+  const v = getOwnerPhone();
+  const p = document.getElementById('p-owner-phone');
+  const t = document.getElementById('e-owner');
+  if (p && v) p.value = v;
+  if (t && v) t.value = v;
+  buildTenMin();
+}
+function syncOwnerFromEmergency() {
+  if (isSitterMode) return;
+  const v = document.getElementById('e-owner')?.value?.trim();
+  if (!v) return;
+  document.getElementById('p-owner-phone').value = v;
+  if (pets[currentPetIndex]) pets[currentPetIndex].ownerPhone = v;
+  savePets();
+  buildTenMin();
+  updateQR();
+}
+
+// ==================== FIRST 10 MINUTES ====================
 function buildTenMin() {
   const name = document.getElementById('p-name').value || 'Your pet';
   const species = document.getElementById('p-species').value;
   const breed = document.getElementById('p-breed').value;
   const age = document.getElementById('p-age').value;
   const weight = document.getElementById('p-weight').value;
-  const vetPhone = document.getElementById('p-vet-phone').value || '[Add vet number]';
+  const vetPhone = document.getElementById('p-vet-phone').value || '[Add vet number in Profile]';
   const vetName = document.getElementById('p-vet-name').value || 'your vet';
-  const vetAddr = document.getElementById('p-vet-addr').value || '[Add vet address]';
-  const ownerPhone = document.getElementById('p-owner-phone').value || '[Add owner number]';
+  const vetAddr = document.getElementById('p-vet-addr').value || '[Add vet address in Profile]';
+  const ownerPhone = getOwnerPhone() || '[Add owner number in Profile]';
   const meds = document.getElementById('p-meds').value || 'None';
   const allergies = document.getElementById('p-allergies').value || 'None';
   const note = document.getElementById('tm-note') ? document.getElementById('tm-note').value : '';
-  document.getElementById('tm-title').innerHTML = `🚨 ${name}'s Emergency Action Card`;
+  
+  const details = [breed, species].filter(Boolean).join(' ') + (age ? ' · ' + age : '') + (weight ? ' · ' + weight : '');
+  document.getElementById('tm-title').textContent = `🚨 ${name}'s Emergency Action Card`;
+  document.getElementById('tm-sub').textContent = details || 'Fill in Pet Profile to personalise this card';
+  
   const steps = [
-    `Check ${name}'s gums (should be pink and moist), breathing, and responsiveness.`,
-    `Call ${vetName} on ${vetPhone}. Say emergency with a ${species}.`,
-    `Text owner on ${ownerPhone} with a photo of ${name}.`,
-    `Keep ${name} calm and still. Do NOT give food/water unless instructed.`,
-    `Current meds: ${meds}. Allergies: ${allergies}.`,
-    `If no vet answer, drive to: ${vetAddr}.`,
-    `At vet, read them ${name}'s medication list.`
+    { t: 'Min 1-2', a: `Check <strong>${name}'s</strong> gums (should be pink and moist), breathing, and responsiveness. Note any unusual symptoms.` },
+    { t: 'Min 3', a: `Call <strong>${vetName}</strong> on <strong>${vetPhone}</strong>. Say: "I have an emergency with a ${details || species}. The owner is away."` },
+    { t: 'Min 4', a: `Text <strong>owner</strong> on <strong>${ownerPhone}</strong> with a single photo of ${name} and one sentence describing the situation.` },
+    { t: 'Min 5-7', a: `Keep <strong>${name} calm and still</strong>. Do NOT give food, water, or any medication unless specifically instructed by the vet.` },
+    { t: 'Min 8', a: `Current medications: <strong>${meds}</strong>. Known allergies: <strong>${allergies}</strong>. Have this ready to tell the vet.` },
+    { t: 'Min 9', a: `If no vet answer, drive immediately to: <strong>${vetAddr}</strong>. Do not wait for a callback.` },
+    { t: 'Min 10', a: `At the vet, stay calm and read them ${name}'s medication list. Call the owner again from the waiting room.` }
   ];
-  if (note) steps.push(`Owner note: ${note}`);
-  document.getElementById('tm-steps').innerHTML = steps.map((s, i) => `<div class="ten-min-row"><div class="ten-min-time">Min ${i+1}</div><div class="ten-min-action">${s}</div></div>`).join('');
+  if (note) steps.push({ t: 'Owner note', a: note });
+  
+  const container = document.getElementById('tm-steps');
+  container.innerHTML = steps.map(s => `<div class="ten-min-row"><div class="ten-min-time">${s.t}</div><div class="ten-min-action">${s.a}</div></div>`).join('');
 }
+
+function printTenMin() {
+  const content = document.getElementById('tm-steps').innerHTML;
+  const title = document.getElementById('tm-title').textContent;
+  const win = window.open('', '_blank', 'width=680,height=600');
+  win.document.write(`<!DOCTYPE html><html><head><style>body{margin:20px;font-family:Arial;} .row{display:flex;gap:12px;padding:8px;border-bottom:1px solid #ccc;}</style></head><body><h1>${title}</h1>${content.replace(/ten-min-row/g, 'row').replace(/ten-min-time/g, 'time').replace(/ten-min-action/g, 'action')}<p>VuraPet Sitter Vault™ · vurapet.co.za</p></body></html>`);
+  win.document.close();
+  win.print();
+}
+
+// ==================== CONDITIONS ====================
+function toggleCondition(el) {
+  if (isSitterMode) return;
+  el.classList.toggle('inactive');
+  el.classList.toggle('active');
+  const cond = el.getAttribute('data-cond');
+  const proto = document.getElementById('condition-' + cond);
+  if (proto) proto.classList.toggle('show');
+}
+
+function checkConditions() {
+  const val = document.getElementById('p-conditions').value.toLowerCase();
+  const map = { epilepsy: 'epilepsy', diabetes: 'diabetes', anxiety: 'anxiety', heart: 'heart', arthritis: 'arthritis' };
+  Object.keys(map).forEach(k => {
+    if (val.includes(k)) {
+      const tag = document.querySelector(`[data-cond="${map[k]}"]`);
+      const proto = document.getElementById('condition-' + map[k]);
+      if (tag && !tag.classList.contains('active')) {
+        tag.classList.remove('inactive');
+        tag.classList.add('active');
+        if (proto) proto.classList.add('show');
+      }
+    }
+  });
+}
+
+// ==================== VIDEO HUB ====================
+let videoCount = 3;
+let videoData = {};
+const VIDEO_MAX_MB = 50;
+const videoDefaults = [
+  { icon: '💊', title: 'Medication routine', desc: 'Show exactly how you give meds — hiding in food, timing, and how your pet reacts.' },
+  { icon: '🍽️', title: 'Feeding & treats', desc: 'Show exact portions, mixing instructions, treat rules, and any fussy feeding quirks.' },
+  { icon: '🦮', title: 'Walk & leash routine', desc: 'Show how to attach the harness, which routes to take, and how your pet behaves on leash.' }
+];
+
+function getVideoRecord(idx) {
+  const linkVal = document.getElementById(`video_link_${idx}`)?.value?.trim();
+  const stored = videoData[idx] || {};
+  const url = linkVal || stored.url || localStorage.getItem(`video_${idx}`) || '';
+  return { url, name: stored.name || '' };
+}
+
+function getVideoPlayUrl(idx) {
+  const r = getVideoRecord(idx);
+  return r.url || '';
+}
+
+function isVideoReady(url) {
+  if (!url) return false;
+  return url.startsWith('http') || url.startsWith('data:video') || url.includes('youtu') || url.includes('drive');
+}
+
+function updateVideoPreview(idx) {
+  const url = getVideoPlayUrl(idx);
+  const wrap = document.getElementById(`video_preview_${idx}`);
+  const status = document.getElementById(`v-status-${idx}`);
+  if (!wrap) return;
+  if (url && (url.startsWith('data:video') || url.match(/\.(mp4|webm|mov|m4v)(\?|$)/i) || url.includes('vault-videos'))) {
+    wrap.innerHTML = `<video controls playsinline src="${url.replace(/"/g, '&quot;')}"></video>`;
+    wrap.style.display = 'block';
+  } else if (url && (url.includes('youtu') || url.includes('drive') || url.startsWith('http'))) {
+    wrap.innerHTML = `<a href="${url.replace(/"/g, '&quot;')}" target="_blank" rel="noopener" style="display:block;padding:12px;color:var(--orange);font-size:13px;font-weight:600;">▶ Open video link</a>`;
+    wrap.style.display = 'block';
+  } else {
+    wrap.innerHTML = '';
+    wrap.style.display = 'none';
+  }
+  if (status) status.classList.toggle('show', isVideoReady(url));
+}
+
+function renderVideos() {
+  const container = document.getElementById('video-list');
+  if (!container) return;
+  container.innerHTML = '';
+  for (let i = 0; i < videoCount; i++) {
+    const def = videoDefaults[i] || { icon: '✨', title: `Video ${i+1}`, desc: 'Your custom video instruction' };
+    const rec = getVideoRecord(i);
+    const linkVal = (rec.url && !rec.url.startsWith('data:video')) ? rec.url : (document.getElementById(`video_link_${i}`)?.value || '');
+    const displayLink = linkVal.startsWith('data:') ? '' : linkVal;
+    const uploadDisabled = isSitterMode ? 'disabled' : '';
+    container.innerHTML += `
+      <div class="video-card">
+        <div class="video-thumb">${def.icon}</div>
+        <div>
+          <h4>Video ${i+1} — ${def.title}</h4>
+          <p>${def.desc}</p>
+          <div class="video-actions">
+            <button type="button" class="video-upload-btn" ${uploadDisabled} onclick="triggerVideoUpload(${i})">📱 Upload from device</button>
+            <input type="file" id="video_file_${i}" accept="video/*" capture="environment" style="display:none" onchange="handleVideoUpload(${i}, this)">
+          </div>
+          <input type="text" class="video-input" id="video_link_${i}" value="${displayLink.replace(/"/g, '&quot;')}" placeholder="Or paste YouTube / Google Drive link..." oninput="saveVideoLink(${i}, this.value)" ${isSitterMode ? 'readonly' : ''}>
+          <div class="video-file-name" id="video_fname_${i}">${rec.name ? '📁 ' + rec.name.replace(/</g, '') : ''}</div>
+          <div class="video-preview-wrap" id="video_preview_${i}" style="display:none;"></div>
+          <div class="video-status" id="v-status-${i}">✅ Video saved — sitter can watch this</div>
+        </div>
+      </div>
+    `;
+    if (!videoData[i] && rec.url) videoData[i] = rec;
+    updateVideoPreview(i);
+  }
+}
+
+function triggerVideoUpload(idx) {
+  if (isSitterMode) return;
+  if (!currentUser) {
+    showToast('Sign in to upload videos from your device');
+    return;
+  }
+  document.getElementById(`video_file_${idx}`)?.click();
+}
+
+async function handleVideoUpload(idx, input) {
+  if (isSitterMode) return;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (!file.type.startsWith('video/')) {
+    showToast('Please choose a video file');
+    input.value = '';
+    return;
+  }
+  if (file.size > VIDEO_MAX_MB * 1024 * 1024) {
+    showToast(`Video is too large — max ${VIDEO_MAX_MB}MB`);
+    input.value = '';
+    return;
+  }
+  const btn = input.closest('.video-card')?.querySelector('.video-upload-btn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Uploading...'; }
+  showToast('Uploading video — please wait...');
+  try {
+    initSupabase();
+    if (!supabaseClient || !currentUser) throw new Error('Sign in required');
+    const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp4';
+    const path = `${currentUser.id}/video_${idx}_${Date.now()}.${ext}`;
+    const { error: upErr } = await supabaseClient.storage.from('vault-videos').upload(path, file, {
+      upsert: true,
+      contentType: file.type || 'video/mp4'
+    });
+    if (upErr) throw upErr;
+    const { data: urlData } = supabaseClient.storage.from('vault-videos').getPublicUrl(path);
+    saveVideoRecord(idx, urlData.publicUrl, file.name);
+    showToast('✅ Video uploaded!');
+  } catch (err) {
+    console.error(err);
+    showToast(err.message?.includes('Bucket') ? 'Run supabase/storage.sql in Supabase first' : 'Upload failed: ' + (err.message || 'try again'));
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '📱 Upload from device'; }
+    input.value = '';
+  }
+}
+
+function saveVideoRecord(idx, url, name) {
+  videoData[idx] = { url, name: name || '' };
+  localStorage.setItem(`video_${idx}`, url);
+  const linkEl = document.getElementById(`video_link_${idx}`);
+  if (linkEl && !url.startsWith('data:')) linkEl.value = url;
+  const fname = document.getElementById(`video_fname_${idx}`);
+  if (fname && name) fname.textContent = '📁 ' + name;
+  updateVideoPreview(idx);
+  scheduleCloudSave();
+}
+
+function saveVideoLink(idx, val) {
+  const existing = videoData[idx] || {};
+  videoData[idx] = { url: val.trim(), name: existing.name || '' };
+  localStorage.setItem(`video_${idx}`, val.trim());
+  updateVideoPreview(idx);
+  scheduleCloudSave();
+}
+
+function saveVideo(idx, val) {
+  saveVideoLink(idx, val);
+}
+
+function addVideoSlot() {
+  if (isSitterMode) return;
+  if (videoCount >= 10) { showToast('Maximum 10 videos'); return; }
+  videoCount++;
+  renderVideos();
+}
+
+// ==================== SCHEDULE ====================
+const SCHEDULE_ROWS = [
+  { time: 'Morning', task: '🍚 Food', ph: '___ cups / scoops' },
+  { time: 'Morning', task: '🚶 Walk', ph: '___ minutes' },
+  { time: 'Morning', task: '💊 Medication', ph: 'Dose & time e.g. 7am' },
+  { time: 'Morning', task: '🚽 Potty', ph: '' },
+  { time: 'Midday', task: '🍚 Food', ph: '___ cups / scoops' },
+  { time: 'Midday', task: '🚶 Walk', ph: '___ minutes' },
+  { time: 'Midday', task: '🎾 Play', ph: '___ minutes' },
+  { time: 'Evening', task: '🍚 Food', ph: '___ cups / scoops' },
+  { time: 'Evening', task: '🚶 Walk', ph: '___ minutes' },
+  { time: 'Evening', task: '💊 Medication', ph: 'Dose & time e.g. 6pm' },
+  { time: 'Bedtime', task: '🛏️ Settle in', ph: 'Time e.g. 9pm' }
+];
+
+function buildSchedule() {
+  const tbody = document.getElementById('schedule-body');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  SCHEDULE_ROWS.forEach((r, idx) => {
+    const saved = localStorage.getItem(`schedule_${idx}`) || '';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="time-badge">${r.time}</span></td>
+      <td><span class="task-label">${r.task}</span></td>
+      <td>${r.ph ? `<input class="schedule-input" id="schedule_${idx}" value="${saved.replace(/"/g, '&quot;')}" placeholder="${r.ph}" oninput="saveSchedule(${idx}, this.value)">` : '<span style="color:var(--muted);font-size:12px;">✓ as needed</span>'}</td>
+      <td style="text-align:center;"><div class="cb" style="margin:0 auto;"></div></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function saveSchedule(idx, val) {
+  localStorage.setItem(`schedule_${idx}`, val);
+  updateProgress();
+  scheduleCloudSave();
+}
+
+// ==================== HEALTH SNAPSHOT ====================
+let snapshotCount = 0;
+
+function addSnapshotDay() {
+  snapshotCount++;
+  const d = snapshotCount;
+  const div = document.createElement('div');
+  div.className = 'snapshot-day';
+  div.innerHTML = `
+    <div class="snapshot-day-header">
+      <div class="snapshot-day-title">Day ${d}</div>
+      <div class="snapshot-day-date">Date: _______________</div>
+    </div>
+    <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px;">Overall mood today</div>
+    <div class="mood-row">
+      ${['😊 Happy', '😐 Okay', '😟 Quiet', '😰 Anxious', '🤒 Unwell'].map(m => `<button class="mood-btn" onclick="toggleMood(this)">${m}</button>`).join('')}
+    </div>
+    <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px;">Vitals checklist</div>
+    <div class="snapshot-grid">
+      ${[['🍚', 'Ate full meal'], ['💧', 'Drank water normally'], ['🚽', 'Bathroom normal'], ['🎾', 'Normal energy'], ['💊', 'Medication given'], ['👁️', 'Eyes look clear']].map(([icon, label]) => `<div class="snapshot-check" onclick="this.classList.toggle('ticked');scheduleCloudSave()"><div class="cb" style="flex-shrink:0;"></div><span style="font-size:13px;">${icon} ${label}</span></div>`).join('')}
+    </div>
+    <div style="margin-top:0.75rem;"><div style="font-size:12px;font-weight:500;color:var(--muted);margin-bottom:6px;">Notes / anything unusual</div><textarea class="snapshot-notes-field" placeholder="e.g. Ate slowly this morning but perked up after the walk. Drank lots of water around 3pm..."></textarea></div>
+    <div style="margin-top:0.75rem;border-top:1px dashed var(--border);padding-top:0.75rem;font-size:12px;color:var(--muted);">📸 Take a photo of this completed sheet and send to owner on WhatsApp · VuraPet Sitter Vault™ · vurapet.co.za</div>
+  `;
+  document.getElementById('snapshot-days').appendChild(div);
+}
+
+function toggleMood(btn) {
+  btn.closest('.mood-row').querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  scheduleCloudSave();
+}
+
+function printSnapshot() {
+  const days = document.getElementById('snapshot-days').innerHTML;
+  const win = window.open('', '_blank');
+  win.document.write(`<!DOCTYPE html><html><head><title>Health Snapshot</title><style>body{font-family:Arial;padding:20px;} .snapshot-day{border:1px solid #ccc;padding:16px;margin-bottom:20px;}</style></head><body>${days}</body></html>`);
+  win.document.close();
+  win.print();
+}
+
+// ==================== NEIGHBOURS ====================
+let neighbours = JSON.parse(localStorage.getItem('neighbours')) || [];
+
+function renderNeighbours() {
+  const container = document.getElementById('neighbours-list');
+  if (!container) return;
+  container.innerHTML = neighbours.map((n, i) => `
+    <div class="neighbour-row">
+      <input type="text" value="${(n.name || '').replace(/"/g, '&quot;')}" placeholder="Name" onchange="updateNeighbour(${i}, 'name', this.value)">
+      <input type="text" value="${(n.phone || '').replace(/"/g, '&quot;')}" placeholder="Phone number" onchange="updateNeighbour(${i}, 'phone', this.value)">
+      <span class="remove-neighbour" onclick="removeNeighbour(${i})">✕</span>
+    </div>
+  `).join('');
+}
+
+function addNeighbour() {
+  if (isSitterMode) return;
+  neighbours.push({ name: '', phone: '' });
+  localStorage.setItem('neighbours', JSON.stringify(neighbours));
+  renderNeighbours();
+  scheduleCloudSave();
+}
+
+function updateNeighbour(idx, field, val) {
+  if (isSitterMode) return;
+  neighbours[idx][field] = val;
+  localStorage.setItem('neighbours', JSON.stringify(neighbours));
+  scheduleCloudSave();
+}
+
+function removeNeighbour(idx) {
+  if (isSitterMode) return;
+  neighbours.splice(idx, 1);
+  localStorage.setItem('neighbours', JSON.stringify(neighbours));
+  renderNeighbours();
+  scheduleCloudSave();
+}
+
+// ==================== QR VAULT ====================
+let qrInstance = null;
 
 function updateQR() {
   const name = document.getElementById('p-name').value;
   const vetPhone = document.getElementById('p-vet-phone').value;
+  const vetName = document.getElementById('p-vet-name').value;
   const ownerPhone = document.getElementById('p-owner-phone').value;
-  const allergies = document.getElementById('p-allergies').value || 'None';
+  const allergies = document.getElementById('p-allergies').value;
+  const chip = document.getElementById('p-chip').value;
+  const species = document.getElementById('p-species').value;
+  
+  document.getElementById('qi-name').textContent = name ? (name + ' (' + species + ')') : 'Fill in Pet Profile first';
+  document.getElementById('qi-vet').textContent = (vetName && vetPhone) ? vetName + ' — ' + vetPhone : vetPhone || '---';
+  document.getElementById('qi-owner').textContent = ownerPhone || '---';
+  document.getElementById('qi-allergy').textContent = allergies || '---';
+  document.getElementById('qi-chip').textContent = chip || '---';
+  
   if (!name || !vetPhone) return;
-  const qrData = `EMERGENCY: ${name}\nVet: ${vetPhone}\nOwner: ${ownerPhone}\nAllergies: ${allergies}`;
+  
+  const qrData = `VURAPET EMERGENCY\nPet: ${name} (${species})\nVet: ${vetName} ${vetPhone}\nOwner: ${ownerPhone}\nAllergies: ${allergies || 'None'}\nMicrochip: ${chip || 'Unknown'}\nvurapet.co.za`;
   const box = document.getElementById('qr-code-box');
   box.innerHTML = '';
-  new QRCode(box, { text: qrData, width: 114, height: 114, colorDark: '#1A1A1A', colorLight: '#ffffff' });
+  try {
+    new QRCode(box, { text: qrData, width: 114, height: 114, colorDark: '#1A1A1A', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+  } catch(e) { box.innerHTML = '<div class="qr-placeholder">QR generation failed</div>'; }
 }
 
+function regenerateQR() { updateQR(); showToast('✅ QR code refreshed'); }
+
+function printQR() {
+  const box = document.getElementById('qr-code-box');
+  const canvas = box.querySelector('canvas');
+  if (!canvas) { showToast('Fill in pet name and vet number first'); return; }
+  const qrImg = canvas.toDataURL();
+  const win = window.open('', '_blank', 'width=400,height=500');
+  win.document.write(`<!DOCTYPE html><html><head><style>body{margin:20px;font-family:Arial;text-align:center;}</style></head><body><div style="border:2px solid #E8580A;border-radius:16px;padding:20px;display:inline-block;"><h2>📲 Scan for Emergency Info</h2><img src="${qrImg}" width="160" height="160"><p>VuraPet Sitter Vault™</p></div></body></html>`);
+  win.document.close();
+  win.print();
+}
+
+// ==================== WALLET CARD ====================
 function updateWalletCard() {
   const name = document.getElementById('p-name').value || 'Pet Name';
   const vet = document.getElementById('p-vet-phone').value || '---';
@@ -905,14 +2115,256 @@ function updateWalletCard() {
   document.getElementById('wallet-allergy').textContent = allergy;
 }
 
+function printWalletCard() {
+  const w = document.getElementById('wallet-preview');
+  const win = window.open('', '_blank', 'width=440,height=300');
+  win.document.write(`<!DOCTYPE html><html><head><style>body{margin:16px;font-family:Arial;background:#1A1A1A;color:#fff;}.card{border:2px solid #E8580A;border-radius:14px;padding:1rem;display:grid;grid-template-columns:58px 1fr;gap:1rem;max-width:380px;}</style></head><body><div class="card">${w.innerHTML}</div><p style="text-align:center;font-size:10px;color:#aaa;">VuraPet Sitter Vault™ · vurapet.co.za</p></body></html>`);
+  win.document.close();
+  win.print();
+}
+
+// ==================== PERSONALITY ====================
 function updatePersonality() {
   const name = document.getElementById('p-name').value || 'your pet';
   const species = document.getElementById('p-species').value;
+  const activity = document.getElementById('p-activity').value;
+  const social = document.getElementById('p-social').value;
+  const bestTime = document.getElementById('p-best-time').value;
+  const favActivity = document.getElementById('p-fav-activity').value;
+  const happyThing = document.getElementById('p-happy').value;
+  const avoidThing = document.getElementById('p-avoid').value;
+  const funFact = document.getElementById('p-fun-fact').value;
+  
   const emojiMap = { Dog: '🐕', Cat: '🐱', Rabbit: '🐰', Bird: '🐦', Other: '🐾' };
   document.getElementById('personality-icon').innerText = emojiMap[species] || '🐾';
   document.getElementById('personality-title').innerText = `Meet ${name}`;
+  
+  const badges = [];
+  if (activity >= 4) badges.push('⚡ High Energy');
+  else if (activity <= 2) badges.push('😴 Calm & Relaxed');
+  if (social.includes('very social') || social.includes('loves everyone')) badges.push('👋 People Lover');
+  if (social.includes('Shy') || social.includes('warms up')) badges.push('🦋 Takes Time to Trust');
+  if (bestTime.includes('Morning')) badges.push('🌅 Early Bird');
+  if (bestTime.includes('Evening') || bestTime.includes('night')) badges.push('🌙 Night Owl');
+  if (favActivity) badges.push(`🎾 Enjoys ${favActivity.split(' ')[0]}`);
+  if (happyThing) badges.push(`💖 ${happyThing.split(' ').slice(0,2).join(' ')}`);
+  if (funFact) badges.push(`⭐ ${funFact.split(' ').slice(0,3).join(' ')}`);
+  
+  document.getElementById('personality-badges').innerHTML = badges.length ? badges.map(b => `<span class="personality-badge">${b}</span>`).join('') : '<span class="personality-badge">✨ Complete the form to see personality summary</span>';
 }
 
+// ==================== TRIP READY PLANNER ====================
+const tripTasks = {
+  phase1: ['Research destination country pet import rules', 'Check rabies vaccination requirements', 'Book vet appointment for travel health check', 'Check if microchip is ISO 15-digit standard', 'Confirm airline pet policy and book', 'Check breed restrictions at destination', 'Research quarantine requirements', 'Book quarantine facility if required'],
+  phase2: ['Get official government-endorsed health certificate', 'Confirm rabies titre blood test if required', 'Apply for import permit', 'Buy IATA-approved travel carrier', 'Begin carrier familiarisation training', 'Arrange pet-friendly accommodation', 'Update microchip registration'],
+  phase3: ['Complete final vet check and health certificate', 'Brief your pet sitter using this vault', 'Pack the pet travel kit', 'Fill water bowl with frozen ice cubes', 'Do a test run with the carrier', 'Confirm sitter knows travel itinerary', 'Photograph all documents and email to yourself'],
+  phase4: ['Withhold food 4-6 hours before flight', 'Attach all required labels to the carrier', 'Do not use sedation unless prescribed', 'Arrive at airport 30 minutes earlier', 'Do a final vet check if required', 'Exercise your pet well the morning of travel'],
+  phase5: ['Do a calm handover — keep energy positive', 'Leave the SitterVault link with your sitter', 'Leave 2 weeks of supplies', 'Confirm the sitter has your WhatsApp number', 'Set up a daily check-in schedule']
+};
+
+let tripProgress = JSON.parse(localStorage.getItem('tripProgress')) || {};
+
+function renderTripPlanner() {
+  const container = document.getElementById('trip-phases');
+  if (!container) return;
+  const phases = [
+    { name: 'Research & Planning', sub: '3-6 months before', tasks: tripTasks.phase1 },
+    { name: 'Documents & Permits', sub: '4-8 weeks before', tasks: tripTasks.phase2 },
+    { name: 'Final Vet & Sitter', sub: '1-2 weeks before', tasks: tripTasks.phase3 },
+    { name: 'Travel Day', sub: 'Day of flight', tasks: tripTasks.phase4 },
+    { name: 'Handover to Sitter', sub: 'Before you leave', tasks: tripTasks.phase5 }
+  ];
+  
+  container.innerHTML = phases.map((phase, pIdx) => `
+    <div class="trip-phase">
+      <div class="trip-phase-hdr" onclick="togglePhase(${pIdx})">
+        <div class="trip-phase-num">${pIdx+1}</div>
+        <div><div class="trip-phase-title">${phase.name}</div><div class="trip-phase-sub">${phase.sub}</div></div>
+        <div class="trip-phase-count" id="phaseCount${pIdx}">${countPhaseDone(pIdx)}/${phase.tasks.length} done</div>
+      </div>
+      <div class="trip-phase-body" id="phaseBody${pIdx}" style="display:none;">
+        ${phase.tasks.map((task, tIdx) => `
+          <div class="trip-task">
+            <div class="trip-cb ${tripProgress[`p${pIdx}t${tIdx}`] ? 'done' : ''}" onclick="toggleTripTask(${pIdx}, ${tIdx})"></div>
+            <div>
+              <div class="trip-task-title">${task}</div>
+              <div class="trip-task-detail">${getTaskDetail(pIdx, tIdx)}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+  updateTripProgress();
+}
+
+function countPhaseDone(phase) {
+  let done = 0;
+  for (let t = 0; t < tripTasks[`phase${phase+1}`].length; t++) {
+    if (tripProgress[`p${phase}t${t}`]) done++;
+  }
+  return done;
+}
+
+function getTaskDetail(phase, task) {
+  const details = {
+    '0-0': 'Search "[country name] pet import requirements" on official government sites.',
+    '0-1': 'Most countries require rabies vaccine 21-30 days before travel.',
+    '0-2': 'Tell your vet you are travelling internationally.',
+    '0-3': 'Some countries only accept ISO 11784/11785 microchips.',
+    '0-4': 'Pet spaces are limited — book early.',
+    '0-5': 'Some breeds are banned in certain countries.',
+    '0-6': 'Australia, NZ, UK from certain origins require quarantine.',
+    '0-7': 'Quarantine facilities fill up fast — book early.',
+    '1-0': 'Must be issued within 10 days of travel in most countries.',
+    '1-1': 'Results can take 4-6 weeks — plan ahead.',
+    '1-2': 'Permits can take 4-6 weeks to process.',
+    '1-3': 'Must be large enough for pet to stand, turn, lie down.',
+    '1-4': 'Feed meals inside the carrier daily.',
+    '1-5': 'Confirm pet policy before booking.',
+    '1-6': 'Update both local and international registries.',
+    '2-0': 'Must fall within the 10-day window before travel.',
+    '2-1': 'Walk through every section together in person.',
+    '2-2': 'Enough food for 2 weeks, medications, vet records.',
+    '2-3': 'Ice melts slowly and provides water without spilling.',
+    '2-4': 'One hour in carrier at home, then a short car trip.',
+    '2-5': 'International time zones matter.',
+    '2-6': 'Health certificate, import permit, vaccination records.',
+    '3-0': 'Reduces nausea and bathroom accidents during travel.',
+    '3-1': 'Live animal label, your contact info, destination address.',
+    '3-2': 'Sedatives can be dangerous at altitude.',
+    '3-3': 'Pet check-in takes longer at most airlines.',
+    '3-4': 'Some certificates must be within 5 days, not 10.',
+    '3-5': 'A tired pet is a calmer pet.',
+    '4-0': 'Pets read your stress — keep goodbye calm and positive.',
+    '4-1': 'Printed copy on the fridge + WhatsApp message.',
+    '4-2': 'Food, medications, treats, waste bags — more than you think.',
+    '4-3': 'Test the number works before you leave.',
+    '4-4': 'Morning works best — before sitter\'s day gets busy.'
+  };
+  return details[`${phase}-${task}`] || 'Check this off as you complete it.';
+}
+
+function togglePhase(idx) {
+  const body = document.getElementById(`phaseBody${idx}`);
+  if (body) body.style.display = body.style.display === 'none' ? 'block' : 'none';
+}
+
+function toggleTripTask(phase, task) {
+  const key = `p${phase}t${task}`;
+  tripProgress[key] = !tripProgress[key];
+  localStorage.setItem('tripProgress', JSON.stringify(tripProgress));
+  renderTripPlanner();
+  scheduleCloudSave();
+}
+
+function updateTripProgress() {
+  let total = 0, done = 0;
+  for (let p = 0; p < 5; p++) {
+    const tasks = tripTasks[`phase${p+1}`];
+    let pDone = 0;
+    tasks.forEach((_, t) => {
+      total++;
+      if (tripProgress[`p${p}t${t}`]) pDone++;
+    });
+    done += pDone;
+    const countEl = document.getElementById(`phaseCount${p}`);
+    if (countEl) countEl.innerText = `${pDone}/${tasks.length} done`;
+  }
+  const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+  document.getElementById('trip-pct-num').innerText = `${percent}%`;
+  const ring = document.getElementById('trip-ring');
+  if (ring) ring.style.setProperty('--score-pct', `${percent}%`);
+  const fill = document.getElementById('trip-progress-fill');
+  if (fill) fill.style.width = `${percent}%`;
+  const status = document.getElementById('trip-status-text');
+  if (status) {
+    if (percent === 100) status.innerText = '🎉 Fully travel-ready! Your pet is good to go.';
+    else if (percent >= 75) status.innerText = 'Almost there — a few tasks remaining.';
+    else if (percent >= 40) status.innerText = 'Good progress — keep going!';
+    else status.innerText = 'Complete the checklist below to prepare for international travel.';
+  }
+}
+
+// ==================== VET HEALTH SCORE ====================
+const healthQuestionsList = [
+  'How is your pet\'s appetite today?',
+  'How is water intake?',
+  'Energy level and behaviour?',
+  'Bathroom habits?',
+  'How do the gums look?',
+  'Any vomiting or retching?',
+  'Breathing?',
+  'Any limping, swelling or visible pain?'
+];
+const healthOptionsList = [
+  { green: 'Ate everything', yellow: 'Ate some', red: 'Refused food' },
+  { green: 'Drinking normally', yellow: 'Drinking less', red: 'Not drinking' },
+  { green: 'Normal / playful', yellow: 'Quieter than usual', red: 'Lethargic / hiding' },
+  { green: 'Normal', yellow: 'Slightly different', red: 'Diarrhoea / blood / none' },
+  { green: 'Pink and moist', yellow: 'Slightly pale', red: 'White / blue / very pale' },
+  { green: 'None', yellow: 'Once or twice', red: 'Repeated vomiting' },
+  { green: 'Normal', yellow: 'Slightly fast', red: 'Laboured / noisy' },
+  { green: 'None at all', yellow: 'Slight stiffness', red: 'Clearly in pain' }
+];
+const healthScores = { green: 12, yellow: 5, red: 0 };
+let healthAnswers = {};
+
+function renderHealthScore() {
+  const container = document.getElementById('health-questions');
+  if (!container) return;
+  container.innerHTML = healthQuestionsList.map((q, i) => `
+    <div class="hs-question">
+      <div class="hs-q-text">${i+1}. ${q}</div>
+      <div class="hs-options">
+        <div class="hs-opt" data-q="${i}" data-score="${healthScores.green}" data-color="green" onclick="selectHealthOpt(this)">✅ ${healthOptionsList[i].green}</div>
+        <div class="hs-opt" data-q="${i}" data-score="${healthScores.yellow}" data-color="yellow" onclick="selectHealthOpt(this)">🟡 ${healthOptionsList[i].yellow}</div>
+        <div class="hs-opt" data-q="${i}" data-score="${healthScores.red}" data-color="red" onclick="selectHealthOpt(this)">❌ ${healthOptionsList[i].red}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectHealthOpt(el) {
+  if (isSitterMode) return;
+  const q = parseInt(el.dataset.q);
+  const score = parseInt(el.dataset.score);
+  const color = el.dataset.color;
+  healthAnswers[q] = score;
+  const container = el.closest('.hs-question');
+  container.querySelectorAll('.hs-opt').forEach(opt => opt.classList.remove('sel-green', 'sel-yellow', 'sel-red'));
+  el.classList.add(`sel-${color}`);
+  updateHealthScore();
+  scheduleCloudSave();
+}
+
+function updateHealthScore() {
+  if (Object.keys(healthAnswers).length < 8) return;
+  const total = Object.values(healthAnswers).reduce((a,b) => a + b, 0);
+  const maxPossible = 100;
+  const score = Math.min(100, Math.round((total / maxPossible) * 100));
+  document.getElementById('hs-score-num').innerText = score;
+  const ring = document.getElementById('hs-ring');
+  if (ring) ring.style.setProperty('--score-pct', `${score}%`);
+  
+  let title = '', detail = '';
+  if (score >= 85) { title = '🟢 Great health day!'; detail = 'Your pet is doing well. Keep up the good routine and send the owner a happy photo.'; }
+  else if (score >= 55) { title = '🟡 Watch closely'; detail = 'A few things are slightly off. Monitor closely and inform the owner. If anything worsens, call the vet.'; }
+  else { title = '🔴 Call the vet now'; detail = 'Several warning signs are present. Do not wait — contact the vet immediately and notify the owner.'; showToast('🚨 Low score — please contact the vet now'); }
+  document.getElementById('hs-title').innerText = title;
+  document.getElementById('hs-detail').innerHTML = detail;
+}
+
+function sendHealthToWhatsApp() {
+  const score = document.getElementById('hs-score-num').innerText;
+  const name = document.getElementById('p-name').value || 'Your pet';
+  const ownerPhone = document.getElementById('p-owner-phone').value;
+  const msg = `VuraPet Health Update 🐾\n\n${name}'s health score today: ${score}/100\n\nAssessed using the VuraPet Vet Health Score.\nvurapet.co.za`;
+  const url = ownerPhone ? `https://wa.me/${ownerPhone.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+}
+
+// ==================== PDF VAULT ====================
 function updatePDFPreview() {
   const name = document.getElementById('p-name').value || 'Pet Name';
   const species = document.getElementById('p-species').value;
@@ -921,64 +2373,201 @@ function updatePDFPreview() {
   const ownerPhone = document.getElementById('p-owner-phone').value || '---';
   const allergies = document.getElementById('p-allergies').value || 'None';
   const meds = document.getElementById('p-meds').value || 'None';
+  const conditions = document.getElementById('p-conditions').value || 'None';
+  
   const preview = document.getElementById('pdf-preview-lines');
   if (preview) {
-    preview.innerHTML = `<div>🐾 ${name} (${species})</div><div>🏥 ${vetName} — ${vetPhone}</div><div>📞 ${ownerPhone}</div><div>⚠️ ${allergies}</div><div>💊 ${meds}</div>`;
+    preview.innerHTML = `
+      <div>🐾 <strong>Pet:</strong> ${name} (${species})</div>
+      <div>🏥 <strong>Vet:</strong> ${vetName} — ${vetPhone}</div>
+      <div>📞 <strong>Owner:</strong> ${ownerPhone}</div>
+      <div>⚠️ <strong>Allergies:</strong> ${allergies}</div>
+      <div>💊 <strong>Medications:</strong> ${meds}</div>
+      <div>📋 <strong>Conditions:</strong> ${conditions}</div>
+    `;
   }
+  
+  const walletIcon = document.getElementById('pdf-wallet-icon');
+  if (walletIcon) {
+    const emojiMap = { Dog: '🐶', Cat: '🐱', Rabbit: '🐰', Bird: '🐦', Other: '🐾' };
+    walletIcon.textContent = emojiMap[species] || '🐾';
+  }
+  const walletName = document.getElementById('pdf-wallet-name');
+  if (walletName) walletName.textContent = name;
+  const walletVet = document.getElementById('pdf-wallet-vet');
+  if (walletVet) walletVet.textContent = vetPhone;
+  const walletOwner = document.getElementById('pdf-wallet-owner');
+  if (walletOwner) walletOwner.textContent = ownerPhone;
+  const walletAllergy = document.getElementById('pdf-wallet-allergy');
+  if (walletAllergy) walletAllergy.textContent = allergies;
 }
 
-function checkConditions() { /* existing condition logic */ }
-function toggleCondition(el) { el.classList.toggle('inactive'); el.classList.toggle('active'); const cond = el.dataset.cond; const proto = document.getElementById('condition-' + cond); if (proto) proto.classList.toggle('show'); }
+function generatePDF() {
+  const name = document.getElementById('p-name').value || 'Pet';
+  const species = document.getElementById('p-species').value;
+  const vetName = document.getElementById('p-vet-name').value || '---';
+  const vetPhone = document.getElementById('p-vet-phone').value || '---';
+  const vetAddress = document.getElementById('p-vet-addr').value || '---';
+  const ownerPhone = document.getElementById('p-owner-phone').value || '---';
+  const allergies = document.getElementById('p-allergies').value || 'None';
+  const meds = document.getElementById('p-meds').value || 'None';
+  const conditions = document.getElementById('p-conditions').value || 'None';
+  const today = new Date().toLocaleDateString('en-ZA');
+  
+  const win = window.open('', '_blank', 'width=800,height=900');
+  win.document.write(`<!DOCTYPE html><html><head><title>${name} Emergency SitterVault</title><style>body{font-family:Arial;padding:20px;}.header{background:#1A1A1A;color:#fff;padding:20px;border-radius:12px;}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0;}.card{background:#F8F5EF;border:1px solid #E0DACE;border-radius:12px;padding:16px;}.alert{background:#FFF0EE;border:2px solid #E07A5F;border-radius:12px;padding:16px;text-align:center;color:#B03020;}</style></head><body><div class="header"><h1>🐾 ${name}'s Emergency SitterVault</h1><p>Generated ${today} · VuraPet SitterVault™ Pro</p></div><div class="alert">🚨 EMERGENCY CONTACT — Call vet IMMEDIATELY then notify owner</div><div class="grid"><div class="card"><strong>🏥 Vet Clinic</strong><br>${vetName}<br><strong style="color:#E8580A;">${vetPhone}</strong><br>${vetAddress}</div><div class="card"><strong>📞 Owner Contact</strong><br>${ownerPhone}<br>If unreachable, follow Emergency Activation protocol</div><div class="card"><strong>🐾 Pet Details</strong><br>${name} (${species})<br>Microchip: ${document.getElementById('p-chip').value || '---'}</div><div class="card"><strong>⚠️ Medical Alerts</strong><br>Allergies: ${allergies}<br>Medications: ${meds}<br>Conditions: ${conditions}</div></div><div class="card"><strong>⏱ First 10 Minutes Protocol</strong><br>${document.getElementById('tm-steps')?.innerHTML.replace(/ten-min-row/g, 'div').replace(/ten-min-time/g, 'strong').replace(/ten-min-action/g, 'span') || 'Complete profile to generate'}</div><p style="text-align:center;font-size:10px;color:#aaa;margin-top:20px;">VuraPet SitterVault™ · vurapet.co.za · This document is for emergency use only</p></body></html>`);
+  win.document.close();
+  win.print();
+}
 
-// AI, Share, Progress functions (same as previous working version)
+function printFridgeCard() {
+  const name = document.getElementById('p-name').value || 'Pet';
+  const vetPhone = document.getElementById('p-vet-phone').value || '---';
+  const ownerPhone = document.getElementById('p-owner-phone').value || '---';
+  const allergies = document.getElementById('p-allergies').value || 'None';
+  const win = window.open('', '_blank', 'width=400,height=320');
+  win.document.write(`<!DOCTYPE html><html><head><style>body{margin:0;font-family:Arial;background:#1A1A1A;}.card{border:3px solid #E8580A;border-radius:14px;padding:16px;margin:10px;background:#222;color:#fff;text-align:center;}</style></head><body><div class="card"><h2>🚨 ${name}</h2><p><strong>Vet:</strong> ${vetPhone}<br><strong>Owner:</strong> ${ownerPhone}<br><strong>Allergy:</strong> ${allergies}</p><p style="font-size:10px;">VuraPet SitterVault™ · vurapet.co.za</p></div></body></html>`);
+  win.document.close();
+  win.print();
+}
+
+// ==================== AI BUILDER ====================
 let aiOpen = false, aiStep = 0;
-const aiQuestions = ["Hi! What's your pet's name?", "What species and breed?", "How old and how much do they weigh?", "Any medications?", "Any allergies or conditions?", "Vet clinic name and phone?", "Vet address?", "Your mobile number?", "Travel dates?", "All done!"];
+const aiQuestions = [
+  "Hi! I'm your VuraPet AI 🐾 Let's build your vault together. What's your pet's name?",
+  "Great! What species and breed are they? (e.g. Golden Retriever dog, or domestic shorthair cat)",
+  "How old are they, and how much do they weigh?",
+  "Do they take any medications? If yes, name and dose. Or just say 'none'.",
+  "Any known allergies or pre-existing conditions? Or say 'none'.",
+  "What's your vet clinic's name and phone number?",
+  "What's the vet's address? (So your sitter can drive there in an emergency)",
+  "What's your own mobile number so your sitter can reach you?",
+  "What dates will you be away? (e.g. 10–17 April 2026)",
+  "Perfect! Your profile is filled in ✅ Review the fields and adjust anything. Your First 10 Minutes card has also been personalised automatically."
+];
 const aiFields = [
   v => { document.getElementById('p-name').value = v; liveProfile(); },
-  v => { const l = v.toLowerCase(); if (l.includes('dog')) document.getElementById('p-species').value = 'Dog'; if (l.includes('cat')) document.getElementById('p-species').value = 'Cat'; liveProfile(); },
-  v => { const wm = v.match(/(\d+\.?\d*)\s*(kg|lb)/i); const am = v.match(/(\d+)\s*(year|month)/i); if (wm) document.getElementById('p-weight').value = wm[0]; if (am) document.getElementById('p-age').value = am[0]; liveProfile(); },
+  v => { const l = v.toLowerCase(); if (l.includes('dog')) document.getElementById('p-species').value = 'Dog'; else if (l.includes('cat')) document.getElementById('p-species').value = 'Cat'; else if (l.includes('rabbit')) document.getElementById('p-species').value = 'Rabbit'; else if (l.includes('bird')) document.getElementById('p-species').value = 'Bird'; const parts = v.replace(/dog|cat|rabbit|bird/gi, '').trim(); if (parts) document.getElementById('p-breed').value = parts; liveProfile(); },
+  v => { const wm = v.match(/(\d+\.?\d*)\s*(kg|lb|lbs|g)/i); const am = v.match(/(\d+)\s*(year|month|yr|y)/i); if (wm) document.getElementById('p-weight').value = wm[1] + ' ' + wm[2]; if (am) document.getElementById('p-age').value = am[1] + ' ' + am[2] + 's'; liveProfile(); },
   v => { if (v.toLowerCase() !== 'none') document.getElementById('p-meds').value = v; buildTenMin(); },
-  v => { if (v.toLowerCase() !== 'none') document.getElementById('p-allergies').value = v; buildTenMin(); updateQR(); },
-  v => { const ph = v.match(/[\d\s\+\-]{7,}/); if (ph) document.getElementById('p-vet-phone').value = ph[0]; updateQR(); },
+  v => { if (v.toLowerCase() !== 'none') { document.getElementById('p-allergies').value = v; document.getElementById('p-conditions').value = v; checkConditions(); } buildTenMin(); updateQR(); },
+  v => { const ph = v.match(/[\d\s\+\-]{7,}/); if (ph) { document.getElementById('p-vet-phone').value = ph[0].trim(); syncVet(); } const nm = v.replace(ph ? ph[0] : '', '').trim(); if (nm) document.getElementById('p-vet-name').value = nm; updateQR(); },
   v => { document.getElementById('p-vet-addr').value = v; buildTenMin(); },
-  v => { document.getElementById('p-owner-phone').value = v; updateQR(); },
+  v => { document.getElementById('p-owner-phone').value = v; syncOwner(); updateQR(); },
   v => { document.getElementById('p-dates').value = v; },
   v => {}
 ];
-function toggleAI() { aiOpen = !aiOpen; document.getElementById('ai-panel').classList.toggle('open', aiOpen); if (aiOpen && aiStep === 0) addAIMsg(aiQuestions[0], 'bot'); }
-function addAIMsg(t, r) { const msgs = document.getElementById('ai-messages'); const div = document.createElement('div'); div.className = 'ai-msg ' + r; div.textContent = t; msgs.appendChild(div); msgs.scrollTop = msgs.scrollHeight; }
-function sendAI() { const input = document.getElementById('ai-input'); const val = input.value.trim(); if (!val) return; addAIMsg(val, 'user'); input.value = ''; if (aiStep < aiFields.length) aiFields[aiStep](val); aiStep++; if (aiStep < aiQuestions.length) { setTimeout(() => addAIMsg(aiQuestions[aiStep], 'bot'), 500); } }
 
-function updateProgress() {
-  const inputs = document.querySelectorAll('input[type="text"], input[type="date"], textarea, select');
-  let filled = 0; inputs.forEach(i => { if (i.value && i.value.trim()) filled++; });
-  const pct = Math.min(100, Math.round((filled / Math.max(inputs.length, 1)) * 100));
-  document.getElementById('hdr-pct').innerText = pct + '%';
-  document.getElementById('hdr-bar').style.width = pct + '%';
+function toggleAI() {
+  aiOpen = !aiOpen;
+  const panel = document.getElementById('ai-panel');
+  if (panel) panel.classList.toggle('open', aiOpen);
+  if (aiOpen && aiStep === 0) addAIMsg(aiQuestions[0], 'bot');
 }
 
+function addAIMsg(text, role) {
+  const msgs = document.getElementById('ai-messages');
+  if (!msgs) return;
+  const div = document.createElement('div');
+  div.className = 'ai-msg ' + role;
+  div.textContent = text;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function sendAI() {
+  const input = document.getElementById('ai-input');
+  const val = input.value.trim();
+  if (!val) return;
+  addAIMsg(val, 'user');
+  input.value = '';
+  if (aiStep < aiFields.length) aiFields[aiStep](val);
+  aiStep++;
+  if (aiStep < aiQuestions.length) {
+    const msgs = document.getElementById('ai-messages');
+    const thinking = document.createElement('div');
+    thinking.className = 'ai-msg thinking';
+    thinking.textContent = 'Filling your vault...';
+    msgs.appendChild(thinking);
+    msgs.scrollTop = msgs.scrollHeight;
+    setTimeout(() => {
+      msgs.removeChild(thinking);
+      addAIMsg(aiQuestions[aiStep], 'bot');
+      if (aiStep === aiQuestions.length - 1) showToast('✅ Vault filled! Your 10 Minutes card is also ready.');
+    }, 700);
+  }
+}
+
+// ==================== SHARE & PROGRESS ====================
 function openShare() { document.getElementById('share-modal').classList.add('open'); }
 function closeShare() { document.getElementById('share-modal').classList.remove('open'); }
 function doPrint() { closeShare(); setTimeout(() => window.print(), 300); }
-function doEmail() { const name = document.getElementById('p-name').value || 'my pet'; window.location.href = `mailto:?subject=VuraPet Sitter Vault for ${name}`; closeShare(); }
-function doCopy() { navigator.clipboard.writeText(window.location.href); showToast('Link copied!'); closeShare(); }
-function doDownload() { const blob = new Blob([document.documentElement.outerHTML], { type: 'text/html' }); const a = document.createElement('a'); a.download = 'VuraPet-SitterVault.html'; a.href = URL.createObjectURL(blob); a.click(); closeShare(); }
-function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 3000); }
+function doEmail() { const name = document.getElementById('p-name').value || 'my pet'; window.location.href = `mailto:?subject=VuraPet Sitter Vault for ${name}&body=Hi! I've prepared a complete VuraPet Sitter Vault for ${name}. Open the attached HTML file for all care instructions.`; closeShare(); }
+function doCopy() { navigator.clipboard.writeText(window.location.href).then(() => { showToast('🔗 Link copied — send it to your sitter!'); closeShare(); }).catch(() => { showToast('Copy the URL from your browser address bar'); }); }
+function doDownload() { const blob = new Blob([document.documentElement.outerHTML], { type: 'text/html' }); const a = document.createElement('a'); const name = document.getElementById('p-name').value || 'Pet'; a.download = `VuraPet-SitterVault-${name}.html`; a.href = URL.createObjectURL(blob); a.click(); closeShare(); }
+document.getElementById('share-modal')?.addEventListener('click', function(e) { if (e.target === this) closeShare(); });
+
+function updateProgress() {
+  const inputs = document.querySelectorAll('input[type="text"], input[type="date"], textarea, select');
+  let filled = 0;
+  inputs.forEach(i => { if (i.value && i.value.trim()) filled++; });
+  const pct = Math.min(100, Math.round((filled / Math.max(inputs.length, 1)) * 100));
+  const pctEl = document.getElementById('hdr-pct');
+  const barEl = document.getElementById('hdr-bar');
+  if (pctEl) pctEl.textContent = pct + '%';
+  if (barEl) barEl.style.width = pct + '%';
+  
+  ['profile', 'emergency', 'tenmin', 'videos', 'schedule', 'snapshot', 'quirks', 'handover', 'qrvault', 'personality', 'activation', 'trip', 'healthscore', 'pdfvault', 'auth'].forEach(sec => {
+    const el = document.querySelector(`[data-sec="${sec}"]`);
+    const secEl = document.getElementById('sec-' + sec);
+    if (!el || !secEl) return;
+    const ins = secEl.querySelectorAll('input[type="text"], input[type="date"], textarea, select');
+    let f = 0;
+    ins.forEach(i => { if (i.value && i.value.trim()) f++; });
+    if (f > 0 && !el.classList.contains('active')) el.classList.add('done');
+  });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
 
 // ==================== INITIALIZATION ====================
-async function init() {
-  await initSession();
-  renderPetSelector();
+function init() {
+  initPets();
+  buildSchedule();
+  renderVideos();
+  renderNeighbours();
+  renderTripPlanner();
+  renderHealthScore();
   updateProgress();
+  updateWalletCard();
+  updatePDFPreview();
   buildTenMin();
   updateQR();
-  updateWalletCard();
   updatePersonality();
-  updatePDFPreview();
-  // Add 3 snapshot days
-  for(let i=0; i<3; i++) { snapshotCount++; addSnapshotDay(); }
+  addSnapshotDay(); addSnapshotDay(); addSnapshotDay();
+  document.querySelectorAll('.cb').forEach(cb => {
+    cb.addEventListener('click', function() {
+      if (isSitterMode && !this.closest('#sec-emergency') && !this.closest('.schedule-table') && !this.closest('.snapshot-day') && !this.closest('.trip-phase')) return;
+      this.classList.toggle('on');
+      updateProgress();
+      scheduleCloudSave();
+    });
+  });
+  document.querySelectorAll('input, select, textarea').forEach(el => {
+    el.addEventListener('input', () => { updateProgress(); if (!isSitterMode) scheduleCloudSave(); });
+  });
+  document.querySelectorAll('.snapshot-notes-field').forEach(el => {
+    el.addEventListener('input', scheduleCloudSave);
+  });
 }
-init();
+
+bootstrap();
 </script>
 </body>
 </html>
