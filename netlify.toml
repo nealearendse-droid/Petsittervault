@@ -1,0 +1,9 @@
+# Static site — no build step. index.html must be in this folder.
+[build]
+  publish = "."
+  command = ""
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
